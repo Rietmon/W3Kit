@@ -8,7 +8,7 @@ namespace W3Kit.Edit;
 /// <summary>Правки в памяти. На диск попадают все сразу или никакие.</summary>
 public sealed class Staging(MapProject project)
 {
-    readonly Dictionary<string, (JsonObject Doc, string Before)> _json = []; readonly Dictionary<string, string?> _text = [];
+    readonly Dictionary<string, (JsonObject Doc, string Before)> _json = []; readonly Dictionary<string, string?> _text = []; readonly Dictionary<string, byte[]> _bytes = [];
     public MapProject Project => project;
 
     public JsonObject? Json(string rel)
@@ -23,6 +23,8 @@ public sealed class Staging(MapProject project)
         if (_text.TryGetValue(rel, out var t)) return t;
         return File.Exists(project.At(rel)) ? BinJson.FromBytes(File.ReadAllBytes(project.At(rel))) : null;
     }
+    public byte[]? Bytes(string rel) => _bytes.TryGetValue(rel, out var b) ? b : File.Exists(project.At(rel)) ? File.ReadAllBytes(project.At(rel)) : null;
+    public void SetBytes(string rel, byte[] data) => _bytes[rel] = data;
     public void SetText(string rel, string? text) => _text[rel] = text;
 
     public Dictionary<string, byte[]?> Result()
@@ -34,6 +36,7 @@ public sealed class Staging(MapProject project)
             var old = File.Exists(project.At(rel)) ? File.ReadAllBytes(project.At(rel)) : null; var now = t is null ? null : BinJson.ToBytes(t);
             if (old is null ? now is not null : now is null || !old.AsSpan().SequenceEqual(now)) r[rel] = now;
         }
+        foreach (var (rel, b) in _bytes) if (!File.Exists(project.At(rel)) || !File.ReadAllBytes(project.At(rel)).AsSpan().SequenceEqual(b)) r[rel] = b;
         return r;
     }
 }

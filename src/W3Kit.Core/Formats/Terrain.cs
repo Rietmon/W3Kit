@@ -22,6 +22,26 @@ public sealed class Terrain
     public int Width => Columns - 1; public int Height => Rows - 1;
     public ref Corner At(int x, int y) => ref Corners[y * Columns + x];
 
+    /// <summary>Тайл с обрывом: углы на разных уровнях и это не рампа (у рампы отмечены все четыре угла).</summary>
+    public bool Steep(int x, int y)
+    {
+        ref var a = ref At(x, y); ref var b = ref At(x + 1, y); ref var c = ref At(x, y + 1); ref var d = ref At(x + 1, y + 1);
+        return (a.Layer != b.Layer || a.Layer != c.Layer || a.Layer != d.Layer) && !(a.Ramp && b.Ramp && c.Ramp && d.Ramp);
+    }
+    public bool Inside(double x, double y) => x >= OffsetX && y >= OffsetY && x <= OffsetX + Width * 128 && y <= OffsetY + Height * 128;
+    /// <summary>Высота земли в точке карты. Точка должна быть внутри.</summary>
+    public float HeightAt(double x, double y)
+    {
+        double fx = (x - OffsetX) / 128, fy = (y - OffsetY) / 128; int ix = Math.Min((int)fx, Width - 1), iy = Math.Min((int)fy, Height - 1); double u = fx - ix, v = fy - iy;
+        return (float)((At(ix, iy).Height * (1 - u) + At(ix + 1, iy).Height * u) * (1 - v) + (At(ix, iy + 1).Height * (1 - u) + At(ix + 1, iy + 1).Height * u) * v);
+    }
+    /// <summary>Глубина воды в точке, координаты в тайлах.</summary>
+    public float Depth(double fx, double fy, float waterOffset)
+    {
+        int x = Math.Clamp((int)fx, 0, Width - 1), y = Math.Clamp((int)fy, 0, Height - 1); double u = fx - x, v = fy - y; float D(in Corner c) => (c.Water - 0x2000) / 4f + waterOffset - c.Height;
+        return (float)((D(At(x, y)) * (1 - u) + D(At(x + 1, y)) * u) * (1 - v) + (D(At(x, y + 1)) * (1 - u) + D(At(x + 1, y + 1)) * u) * v);
+    }
+
     public static Terrain Read(byte[] d)
     {
         int p = 0; ReadOnlySpan<byte> Take(int n) { if (n < 0 || p + (long)n > d.Length) throw new InvalidDataException("w3e обрывается"); p += n; return d.AsSpan(p - n, n); }

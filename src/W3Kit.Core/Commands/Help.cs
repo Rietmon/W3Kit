@@ -10,7 +10,7 @@ public static class Help
         ("edit", """
         Пачка операций: {"dry_run": false, "summary": "что сделано", "ops": [{"op": "...", ...}]}. Выполняется вся или никак.
         После правки сам проверяется скрипт и ссылки: если появилась ошибка, ничего не записывается.
-        Темы: objects, placement, triggers, settings. Откат: undo, redo, log.
+        Темы: objects, placement, terrain, triggers, settings. Откат: undo, redo, log.
         """),
         ("objects", """
         object.create  kind, base, id?, set?     новый объект от основы игры или своего объекта. Без id код подберётся сам
@@ -32,7 +32,21 @@ public static class Help
         region.add     name, rect[слева, снизу, справа, сверху], weather?     в скрипте gg_rct_<имя>
         region.set     name, rect     region.remove  name
         owner: 0-11, hostile (враждебные), passive (мирные). facing в градусах: 0 - вправо, 90 - вверх, по умолчанию 270.
-        Высота берётся по рельефу. Проходимость под декорациями пока не пересчитывается, у деревьев и ворот она своя.
+        doodad.scatter область, types[], spacing?=128, density?=1, scale?=[0.8, 1.2], seed?     лес или камни; обходит воду, клиффы, юнитов и старты
+        doodad.clear   область, types[]?
+        Область - как в теме terrain. Высота, проходимость, миникарта и значки пересчитываются сами. Деревья: LTlt (Лордерон), ATtr (Ясеневый лес), WTst (зима), BTtw (Степи), NTtw (Нортренд).
+        """),
+        ("terrain", """
+        Область, одна на выбор: circle [x, y, радиус] | rect [слева, снизу, справа, сверху] | path [[x, y], ...] и width | all true
+        terrain.raise    область, by, falloff?=smooth     поднять или опустить: холм, яма
+        terrain.flatten  область, to?=0, falloff?=flat     выровнять, to - высота над уровнем клиффа
+        terrain.smooth   область, passes?=2
+        terrain.noise    область, height?=48, size?=1024, seed?     мягкие неровности
+        terrain.cliff    область, level (0-14, обычная земля 2) или by, cliff?     обрыв; соседи подтянутся, если перепад больше 2
+        terrain.ramp     at[x, y], width?=512, up? (north south east west)     подъём на 1 уровень у прямого края клиффа не короче 256
+        terrain.water    область, depth?=shallow (вброд) | deep (не пройти) | none, bank?=slope | cliff, level?
+        terrain.tile     область, tile, density?=1, seed?     тип земли. Коды - в выводе terrain, до 16 на карту
+        Сетка 128 единиц. Порядок: клиффы, рампы, вода, высоты, земля, декорации, юниты. Проверка: terrain покажет карту текстом, а с path ответит, есть ли проход.
         """),
         ("triggers", """
         trigger.add    name, text, category?     text - JASS с функцией InitTrig_<имя>, она запускается при старте карты

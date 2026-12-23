@@ -48,12 +48,11 @@ public sealed partial class Workspace
         bool js = files.ContainsKey(script); using var src = Project.OpenSource();
         var fresh = Except(new Checker(MapView.Of(st, script, src), MapGame, pjass).Run(js), new Checker(MapView.Of(new Staging(Project), script, src), MapGame, pjass).Run(js));
         if (fresh.Any(i => i.Error)) throw new UserError("CHECK_FAILED", "ничего не записано, правка ломает карту:\n" + List(fresh.Where(i => i.Error)));
-        if (((int)(OpArgs.ToNum(st.Json("info.json")?["flags"] ?? 0) ?? 0) & 4) != 0 && ops.Any(o => o!["op"]!.GetValue<string>() is var n && !n.StartsWith("map.") && !n.StartsWith("string.") && !n.StartsWith("doodad."))) ed.Warnings.Add("карта помечена как обычная битва (melee), для своей логики сними флаг: map.set с melee: false");
+        if (((int)(OpArgs.ToNum(st.Json("info.json")?["flags"] ?? 0) ?? 0) & 4) != 0 && ops.Any(o => o!["op"]!.GetValue<string>() is var n && !n.StartsWith("map.") && !n.StartsWith("string.") && !n.StartsWith("doodad.") && !n.StartsWith("terrain."))) ed.Warnings.Add("карта помечена как обычная битва (melee), для своей логики сними флаг: map.set с melee: false");
 
         var r = new JsonObject { ["ok"] = true }; if (dryRun) r["dry_run"] = true;
         r["rev"] = files.Count == 0 || dryRun ? history.Head : history.Commit(files, summary ?? string.Join(", ", ops.GroupBy(o => o!["op"]!.GetValue<string>()).Select(g => g.Count() == 1 ? g.Key : $"{g.Key} x{g.Count()}")));
         r["changed"] = new JsonArray(files.Keys.Order().Select(f => (JsonNode)f).ToArray()); if (ed.Created.Count > 0) r["created"] = ed.Created;
-        if (ed.Stale.Count > 0) r["stale"] = new JsonArray(ed.Stale.Select(s => (JsonNode)s).ToArray());
         r["warnings"] = new JsonArray(ed.Warnings.Concat(fresh.Select(i => $"{i.Rule} {i.Where}: {i.Message}")).Take(20).Select(s => (JsonNode)s).ToArray()); return r;
     }
 

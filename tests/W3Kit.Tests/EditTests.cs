@@ -14,7 +14,7 @@ static class EditTests
 
     public static int Run(string game, string pjass, List<string> maps)
     {
-        var clock = System.Diagnostics.Stopwatch.StartNew(); int ok = 0, moved = 0, removed = 0, replaced = 0; var refused = new ConcurrentBag<string>(); var fails = new ConcurrentBag<string>();
+        var clock = System.Diagnostics.Stopwatch.StartNew(); int ok = 0, moved = 0, removed = 0, replaced = 0, shaped = 0; var refused = new ConcurrentBag<string>(); var fails = new ConcurrentBag<string>();
         var root = Path.Combine(Path.GetTempPath(), "w3kit-test-" + Guid.NewGuid().ToString("N")[..8]); Directory.CreateDirectory(root);
         void Check(bool c, string what) { if (!c) throw new Exception(what); }
         try
@@ -42,6 +42,16 @@ static class EditTests
                     step = "замена триггера"; if (p.Json(MapFiles.Tree)?["triggers"]!.AsArray().FirstOrDefault(t => t!["comment"] is null && t["enabled"] is null && t["customText"] is null) is { } tr)
                         try { var name = tr["name"]!.GetValue<string>(); var j = System.Text.RegularExpressions.Regex.Replace(name, "[^A-Za-z0-9_]", "_"); E(w, new JsonObject { ["op"] = "trigger.set", ["name"] = name, ["text"] = $"function InitTrig_{j} takes nothing returns nothing\n    set gg_trg_{j} = CreateTrigger()\nendfunction" }); Interlocked.Increment(ref replaced); }
                         catch (UserError e) when (!stock || e.Code == "CHECK_FAILED") { refused.Add($"{step}: {e.Code}"); }
+                    step = "рельеф"; var g0 = Terrain.Read(File.ReadAllBytes(p.At("terrain/war3map.w3e"))); var w0 = File.Exists(p.At("terrain/war3map.wpm")) ? File.ReadAllBytes(p.At("terrain/war3map.wpm")) : null;
+                    if (g0.Cliffs.Length > 0)
+                    {
+                        JsonObject T(string op, double rad, params (string, JsonNode)[] more) { var o = new JsonObject { ["op"] = op, ["circle"] = new JsonArray(x, y, rad) }; foreach (var (k, v) in more) o[k] = v; return o; }
+                        E(w, T("terrain.cliff", 500, ("by", 1)), T("terrain.raise", 700, ("by", 90)), T("terrain.noise", 700), T("terrain.smooth", 400), T("terrain.water", 300), T("terrain.tile", 400, ("tile", g0.Tiles[0])), T("doodad.scatter", 900, ("types", new JsonArray("LTlt")), ("spacing", 192)));
+                        var g1 = Terrain.Read(File.ReadAllBytes(p.At("terrain/war3map.w3e"))); var w1 = File.ReadAllBytes(p.At("terrain/war3map.wpm")); int cw = g0.Width * 4;
+                        for (int cy = 0; cy <= g0.Height; cy++) for (int cx = 0; cx <= g0.Width; cx++) if (Math.Max(Math.Abs(g0.OffsetX + cx * 128 - x), Math.Abs(g0.OffsetY + cy * 128 - y)) > 2600) Check(g0.At(cx, cy).Equals(g1.At(cx, cy)), "рельеф изменён далеко от кисти");
+                        if (w0?.Length == w1.Length) for (int c = 0; c < w1.Length - 16; c++) if (w0[16 + c] != w1[16 + c]) Check(Math.Max(Math.Abs(g0.OffsetX + c % cw * 32 - x), Math.Abs(g0.OffsetY + c / cw * 32 - y)) < 2700, "проходимость изменена далеко от кисти");
+                        Interlocked.Increment(ref shaped);
+                    }
                     step = "сборка"; var b = w.Build(null); var dir2 = dir + "b"; using (var w2 = new Workspace(game, dir2)) w2.Import(b["path"]!.GetValue<string>(), dir2); var q = MapProject.Open(dir2);
                     Check(q.Json("placed/units.json")!["units"]!.AsArray().Any(u => u!["n"]!.ToString() == h && u["owner"]!.GetValue<int>() == 1), "юнит потерян"); Check(File.ReadAllText(q.At("script/" + Path.GetFileName(Directory.GetFiles(p.At("script"))[0]))).Contains("InitTrig_W3kitTest"), "триггер потерян");
                     step = "откат"; while (w.Log(1)["rev"]!.GetValue<int>() > 0) w.Undo(false); foreach (var (f, d) in Snapshot(dir)) Check(before.TryGetValue(f, out var o) && o.AsSpan().SequenceEqual(d), "откат: " + f); Interlocked.Increment(ref ok);
@@ -53,8 +63,8 @@ static class EditTests
             });
         }
         finally { Directory.Delete(root, true); }
-        Console.WriteLine($"правка: {ok} из {maps.Count}, сдвинуто {moved}, удалено {removed}, триггеров заменено {replaced}, {clock.Elapsed.TotalSeconds:F1} с"); foreach (var g in refused.GroupBy(r => r)) Console.WriteLine($"  отказ {g.Key} x{g.Count()}");
+        Console.WriteLine($"правка: {ok} из {maps.Count}, сдвинуто {moved}, удалено {removed}, триггеров заменено {replaced}, рельеф {shaped}, {clock.Elapsed.TotalSeconds:F1} с"); foreach (var g in refused.GroupBy(r => r)) Console.WriteLine($"  отказ {g.Key} x{g.Count()}");
         foreach (var f in fails.Take(15)) Console.WriteLine("  ОШИБКА " + f); return fails.Count;
     }
-    static Dictionary<string, byte[]> Snapshot(string dir) => Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Select(f => (R: Path.GetRelativePath(dir, f), F: f)).Where(t => !t.R.StartsWith(".w3kit") && !t.R.StartsWith("build")).ToDictionary(t => t.R, t => File.ReadAllBytes(t.F));
+    static Dictionary<string, byte[]> Snapshot(string dir) => Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Select(f => (R: Path.GetRelativePath(dir, f), F: f)).Where(t => !t.R.StartsWith(".w3kit") && !t.R.StartsWith("build")).ToDictionary(t => t.R, t => File.ReadAllBytes(t.F), StringComparer.OrdinalIgnoreCase);
 }

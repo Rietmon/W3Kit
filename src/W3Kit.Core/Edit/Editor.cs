@@ -19,10 +19,13 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
         ["region.add"] = (e, a) => e.RegionAdd(a), ["region.set"] = (e, a) => e.RegionSet(a), ["region.remove"] = (e, a) => e.RegionRemove(a),
         ["trigger.add"] = (e, a) => e.TriggerAdd(a), ["trigger.set"] = (e, a) => e.TriggerSet(a), ["trigger.remove"] = (e, a) => e.TriggerRemove(a),
         ["variable.add"] = (e, a) => e.VariableAdd(a), ["function.set"] = (e, a) => e.FunctionSet(a), ["function.remove"] = (e, a) => e.FunctionRemove(a),
+        ["terrain.raise"] = (e, a) => e.TerrainRaise(a), ["terrain.flatten"] = (e, a) => e.TerrainFlatten(a), ["terrain.smooth"] = (e, a) => e.TerrainSmooth(a), ["terrain.noise"] = (e, a) => e.TerrainNoise(a),
+        ["terrain.cliff"] = (e, a) => e.TerrainCliff(a), ["terrain.ramp"] = (e, a) => e.TerrainRamp(a), ["terrain.water"] = (e, a) => e.TerrainWater(a), ["terrain.tile"] = (e, a) => e.TerrainTile(a),
+        ["doodad.scatter"] = (e, a) => e.DoodadScatter(a), ["doodad.clear"] = (e, a) => e.DoodadClear(a),
         ["map.set"] = (e, a) => e.MapSet(a), ["player.set"] = (e, a) => e.PlayerSet(a), ["string.set"] = (e, a) => e.StringSet(a), ["constant.set"] = (e, a) => e.ConstantSet(a),
     };
     public static IEnumerable<string> Names => Ops.Keys;
-    public JsonObject Created { get; } = []; public List<string> Warnings { get; } = []; public SortedSet<string> Stale { get; } = [];
+    public JsonObject Created { get; } = []; public List<string> Warnings { get; } = [];
 
     public void Apply(JsonArray ops)
     {
@@ -35,7 +38,7 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
             }
             catch (UserError e) { e.Op ??= i; throw; }
             catch (InvalidDataException e) { throw new UserError("BAD_VALUE", e.Message) { Op = i }; }
-        if (_script is not null) st.SetText(scriptPath, _script.ToString());
+        Derive(); if (_script is not null) st.SetText(scriptPath, _script.ToString());
     }
     void New(string kind, string id) { if (Created[kind] is not JsonArray a) Created[kind] = a = []; a.Add((JsonNode)id); }
     public static string[] Close(string s, IEnumerable<string> all)
@@ -168,14 +171,11 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
     }
 
     // ---------- точки на карте ----------
-    Terrain? _terrain;
-    Terrain Ground => _terrain ??= Terrain.Read(File.ReadAllBytes(st.Project.At("terrain/war3map.w3e")));
     float Height(double x, double y)
     {
         var t = Ground; double fx = (x - t.OffsetX) / 128, fy = (y - t.OffsetY) / 128;
         if (!(fx >= 0 && fy >= 0 && fx <= t.Width && fy <= t.Height)) throw new UserError("OUT_OF_MAP", $"точка {N(x)}, {N(y)} вне карты: x от {N(t.OffsetX)} до {N(t.OffsetX + t.Width * 128)}, y от {N(t.OffsetY)} до {N(t.OffsetY + t.Height * 128)}");
-        int ix = Math.Min((int)fx, t.Width - 1), iy = Math.Min((int)fy, t.Height - 1); double u = fx - ix, v = fy - iy;
-        return (float)((t.At(ix, iy).Height * (1 - u) + t.At(ix + 1, iy).Height * u) * (1 - v) + (t.At(ix, iy + 1).Height * (1 - u) + t.At(ix + 1, iy + 1).Height * u) * v);
+        return t.HeightAt(x, y);
     }
     JsonArray Placed(string f)
     {
@@ -234,14 +234,14 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
         float z = Height(at[0], at[1]); double x = Math.Round(at[0], 1), y = Math.Round(at[1], 1);
         if (list.Any(q => S(q!, "id") == id && Math.Abs(D(q!, "x") - x) < 0.1 && Math.Abs(D(q!, "y") - y) < 0.1 && D(q!, "owner") == owner)) { Warnings.Add($"{id} уже стоит в {N(x)}, {N(y)}: второй не добавлен"); foreach (var p in Props) a.Num(p.Arg); return; }
         int n = list.Count == 0 ? 0 : (int)list.Max(q => D(q!, "n")) + 1; var u = new JsonObject { ["id"] = id, ["x"] = x, ["y"] = y, ["z"] = z, ["angle"] = f, ["owner"] = owner };
-        Properties(a, u, id); u["n"] = n; list.Add((JsonNode)u); Emit(u, item); New("unit", "#" + n);
+        Properties(a, u, id); u["n"] = n; list.Add((JsonNode)u); _icons = true; Fresh.Add(u); Emit(u, item); New("unit", "#" + n);
     }
     static int throw0(OpArgs a) => a.Has("owner") ? 0 : throw new UserError("MISSING", "нужен параметр owner: игрок 0-11, hostile или passive");
     void UnitSet(OpArgs a)
     {
         var u = ByN("units", a); var id = S(u, "id"); if (id == "sloc") throw new UserError("USE_PLAYER", "стартовая точка двигается операцией player.set с параметром start"); var c = Creation(u);
         var at = a.Nums("at", 2); double? f = a.Num("facing"); int owner = Owner(a, (int)D(u, "owner")); bool rebuild = owner != (int)D(u, "owner");
-        if (at is not null) { u["z"] = Height(at[0], at[1]); u["x"] = Math.Round(at[0], 1); u["y"] = Math.Round(at[1], 1); } if (f is { } ang) u["angle"] = Turn(ang); u["owner"] = owner; rebuild |= Properties(a, u, id);
+        if (at is not null) { u["z"] = Height(at[0], at[1]); u["x"] = Math.Round(at[0], 1); u["y"] = Math.Round(at[1], 1); _icons = true; Fresh.Add(u); } if (f is { } ang) u["angle"] = Turn(ang); u["owner"] = owner; rebuild |= Properties(a, u, id);
         if (rebuild)
         {
             if (!c.Simple || u["drops"] is not null || u["itemTable"] is not null || u["abilities"] is not null || u["inventory"] is not null || D(u, "random") != 0 || D(u, "waygate", -1) != -1 || D(u, "color", -1) != -1) throw new UserError("UNSUPPORTED", $"у юнита #{u["n"]} есть добыча, предметы, случайный тип или ссылка из триггера: можно менять только at и facing");
@@ -252,7 +252,7 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
     void UnitRemove(OpArgs a)
     {
         var u = ByN("units", a); if (S(u, "id") == "sloc") throw new UserError("UNSUPPORTED", "стартовую точку удалять нельзя"); var c = Creation(u);
-        if (!c.Simple) throw new UserError("UNSUPPORTED", $"юнит #{u["n"]} случайный или на него ссылается триггер: убери его функцией через function.set"); Script.Remove(c); Placed("units").Remove(u);
+        if (!c.Simple) throw new UserError("UNSUPPORTED", $"юнит #{u["n"]} случайный или на него ссылается триггер: убери его функцией через function.set"); Script.Remove(c); Placed("units").Remove(u); _icons = true;
     }
 
     void DoodadAdd(OpArgs a)
@@ -262,14 +262,14 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
         var list = Placed("doodads"); if (list.Any(q => S(q!, "id") == id && Math.Abs(D(q!, "x") - at[0]) < 0.1 && Math.Abs(D(q!, "y") - at[1]) < 0.1)) { Warnings.Add($"{id} уже стоит в {N(at[0])}, {N(at[1])}: второй не добавлен"); foreach (var k in new[] { "facing", "scale", "variation" }) a.Num(k); return; }
         int n = list.Count == 0 ? 0 : (int)list.Max(q => D(q!, "n")) + 1; double s = a.Num("scale") ?? 1; if (s is < 0.05 or > 20) throw new UserError("BAD_VALUE", "scale: от 0.05 до 20");
         var u = new JsonObject { ["id"] = id }; if (a.Int("variation") is > 0 and var v) u["variation"] = v; u["x"] = at[0]; u["y"] = at[1]; u["z"] = Height(at[0], at[1]); u["angle"] = Turn(a.Num("facing") ?? 270);
-        if (s != 1) { u["sx"] = s; u["sy"] = s; u["sz"] = s; } u["n"] = n; list.Add((JsonNode)u); New("doodad", "#" + n); if (!dest) Stale.Add("проходимость под декорациями");
+        if (s != 1) { u["sx"] = s; u["sy"] = s; u["sz"] = s; } u["n"] = n; list.Add((JsonNode)u); New("doodad", "#" + n); _doodads = true; Fresh.Add(u);
     }
     void DoodadSet(OpArgs a)
     {
-        var u = ByN("doodads", a); if (a.Nums("at", 2) is { } at) { u["z"] = Height(at[0], at[1]); u["x"] = at[0]; u["y"] = at[1]; } if (a.Num("facing") is { } f) u["angle"] = Turn(f);
-        if (a.Num("scale") is { } s) { if (s is < 0.05 or > 20) throw new UserError("BAD_VALUE", "scale: от 0.05 до 20"); foreach (var k in new[] { "sx", "sy", "sz" }) u[k] = s; } if (a.Int("variation") is { } v) u["variation"] = v; Stale.Add("проходимость под декорациями");
+        var u = ByN("doodads", a); if (a.Nums("at", 2) is { } at) { u["z"] = Height(at[0], at[1]); u["x"] = at[0]; u["y"] = at[1]; Fresh.Add(u); } if (a.Num("facing") is { } f) u["angle"] = Turn(f);
+        if (a.Num("scale") is { } s) { if (s is < 0.05 or > 20) throw new UserError("BAD_VALUE", "scale: от 0.05 до 20"); foreach (var k in new[] { "sx", "sy", "sz" }) u[k] = s; } if (a.Int("variation") is { } v) u["variation"] = v; _doodads = true;
     }
-    void DoodadRemove(OpArgs a) { Placed("doodads").Remove(ByN("doodads", a)); Stale.Add("проходимость под декорациями"); }
+    void DoodadRemove(OpArgs a) { Placed("doodads").Remove(ByN("doodads", a)); _doodads = true; }
 
     // ---------- регионы ----------
     static string J(string name) => Regex.Replace(name, "[^A-Za-z0-9_]", "_");
@@ -416,7 +416,7 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
         if (a.Nums("start", 2) is { } at)
         {
             float z = Height(at[0], at[1]); if (Script.ReplaceGroups($@"(\bDefineStartLocation\(\s*{s}\s*,)[^)]*\)", $"$1 {N(at[0])}, {N(at[1])} )") == 0) throw new UserError("NOT_IN_SCRIPT", $"в скрипте нет стартовой точки игрока {s}");
-            p["x"] = at[0]; p["y"] = at[1]; if (Placed("units").FirstOrDefault(u => S(u!, "id") == "sloc" && (int)D(u!, "owner") == s) is { } l) { l["x"] = at[0]; l["y"] = at[1]; l["z"] = z; } Stale.Add("значки на миникарте");
+            p["x"] = at[0]; p["y"] = at[1]; if (Placed("units").FirstOrDefault(u => S(u!, "id") == "sloc" && (int)D(u!, "owner") == s) is { } l) { l["x"] = at[0]; l["y"] = at[1]; l["z"] = z; Fresh.Add(l); _icons = true; }
         }
     }
     void StringSet(OpArgs a)

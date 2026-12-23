@@ -73,6 +73,14 @@ public sealed class Mpq : IDisposable
         return first ?? throw new InvalidDataException("архив не открыт: " + why);
     }
 
+    /// <summary>Пустой архив карты с заголовком HM3W: в него <see cref="Rebuild"/> складывает файлы.</summary>
+    public static byte[] Blank(string name, int flags, int players)
+    {
+        var m = new MemoryStream(); using var w = new BinaryWriter(m); w.Write("HM3W"u8); w.Write(0); w.Write(Encoding.UTF8.GetBytes(name)); w.Write((byte)0); w.Write(flags); w.Write(players); w.Write(new byte[512 - m.Length]);
+        const int n = 64; w.Write(0x1A51504D); w.Write(32); w.Write(32 + n * 16 + 16); w.Write((short)0); w.Write((short)3); w.Write(32); w.Write(32 + n * 16); w.Write(n); w.Write(1);
+        var hash = new byte[n * 16]; Array.Fill(hash, (byte)255); Encrypt(hash, Hash("(hash table)", 3)); w.Write(hash); var block = new byte[16]; Encrypt(block, Hash("(block table)", 3)); w.Write(block); w.Flush(); return m.ToArray();
+    }
+
     ushort U16(long o) => BitConverter.ToUInt16(_d.Read(o, 2));
     uint U32(long o) => BitConverter.ToUInt32(_d.Read(o, 4));
 

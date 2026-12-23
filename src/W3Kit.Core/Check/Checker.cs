@@ -22,8 +22,42 @@ public sealed class Checker(MapView map, GameData game, string pjass)
 
     public List<Issue> Run(bool script = true)
     {
-        var t = Terrain(); Objects(); Placed(t); Texts(); if (script) Script();
+        var t = Terrain(); Objects(); Placed(t); Reach(t); Texts(); if (script) Script();
         return _r.DistinctBy(i => i.Key).OrderBy(i => !i.Error).ToList();
+    }
+
+    public Terrain? Ground() { try { return map.Terrain("war3map.w3e") is { } w ? Formats.Terrain.Read(w) : null; } catch (InvalidDataException) { return null; } }
+    string? Prop(string id, string field)
+    {
+        foreach (var kind in new[] { "destructable", "doodad" })
+        {
+            var k = GameData.KindOf(kind); var c = map.Json($"objects/{k.File}.json")?["custom"]!.AsArray().FirstOrDefault(x => x!["id"]!.GetValue<string>() == id); var b = c?["base"]!.GetValue<string>() ?? id; if (!game.Has(k, b)) continue;
+            if (c is not null && game.Fields(k).FirstOrDefault(f => f.Name.Equals(field, StringComparison.OrdinalIgnoreCase)) is { } f && ((c["set"] as JsonObject)?.FirstOrDefault(s => s.Key[..4] == f.Id).Value ?? (c["mods"] as JsonArray)?.FirstOrDefault(m => m![0]!.GetValue<string>()[..4] == f.Id)?[1]) is { } v) return v.ToString(); return game.Table(k.Tables[0]).Get(b, field);
+        }
+        return null;
+    }
+    /// <summary>Проходимость вместе с деревьями и воротами: в файле их нет, игра добавляет их сама.</summary>
+    public byte[]? Paths(Terrain t)
+    {
+        if (map.Terrain("war3map.wpm") is not { } p || p.Length != 16 + t.Width * t.Height * 16) return null; p = (byte[])p.Clone(); var paths = new World.Pathing(game); var tex = new Dictionary<string, (string?, double)>();
+        foreach (var u in map.Json("placed/doodads.json")?["doodads"]?.AsArray() ?? [])
+        {
+            var id = u!["id"]!.GetValue<string>(); double V(string k, double d = 0) => u[k] is { } v ? OpArgs.ToNum(v) ?? d : d;
+            if (!tex.TryGetValue(id, out var x)) tex[id] = x = (Prop(id, "pathTex"), double.TryParse(Prop(id, "fixedRot"), System.Globalization.CultureInfo.InvariantCulture, out var r) ? r : -1); if (x.Item1 is { Length: > 4 } && ((int)V("flags", 2) & 2) != 0) paths.Stamp(p, t, new(x.Item1, V("x"), V("y"), x.Item2 >= 0 ? x.Item2 : V("angle")));
+        }
+        return p;
+    }
+    /// <summary>Юниты не стоят в стене, старты связаны пешим путём.</summary>
+    void Reach(Terrain? t)
+    {
+        if (t is null || map.Json("placed/units.json")?["units"] is not JsonArray units || Paths(t) is not { } p) return; var w = new World.Walk(p, t.Width * 4, t.OffsetX, t.OffsetY); var starts = new List<(int Owner, int Cell)>(); var bal = game.Table("UnitBalance"); var data = game.Table("UnitData");
+        var custom = map.Json("objects/units.json")?["custom"]!.AsArray().GroupBy(c => c!["id"]!.GetValue<string>()).ToDictionary(g => g.Key, g => g.First()!["base"]!.GetValue<string>()) ?? [];
+        foreach (var u in units)
+        {
+            var id = u!["id"]!.GetValue<string>(); int c = w.Cell(OpArgs.ToNum(u["x"]!) ?? 0, OpArgs.ToNum(u["y"]!) ?? 0); if (c < 0) continue; if (id == "sloc") { if (w.Near(c) is >= 0 and var n) starts.Add(((int)(OpArgs.ToNum(u["owner"]!) ?? 0), n)); else Warn("BLOCKED", $"старт игрока {u["owner"]}", "стоит там, где нельзя ходить"); continue; }
+            var b = custom.GetValueOrDefault(id, id); if (w.Free(c) || !game.Has(GameData.KindOf("unit"), b) || bal.Get(b, "isbldg") == "1" || data.Get(b, "movetp") is not ("foot" or "horse")) continue; Warn("BLOCKED", $"units #{u["n"]} {id}", "стоит там, где нельзя ходить: вода, клифф или декорация");
+        }
+        if (starts.Count > 1) { var d = w.From(starts[0].Cell); foreach (var (o, c) in starts.Skip(1)) if (d[c] < 0) Warn("REACH", $"старт игрока {o}", $"сюда не дойти пешком от старта игрока {starts[0].Owner}"); }
     }
 
     Terrain? Terrain()

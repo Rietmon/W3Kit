@@ -1,6 +1,7 @@
 // Корпусная проверка кодеков: байты -> JSON-текст -> байты.
 // dotnet run -c Release --project tests/W3Kit.Tests -- [projects] <папка игры> [ещё карты...]
 // projects - весь путь через папку проекта вместо кодеков. edits - пачка правок на каждой карте.
+// new - карты с нуля на всех тайлсетах.
 // projects:1/4, edits:1/8 - только часть карт.
 using System.Collections.Concurrent;
 using System.Text;
@@ -9,11 +10,13 @@ using W3Kit.Formats;
 Console.OutputEncoding = Encoding.UTF8;
 bool edits = args[0].StartsWith("edits"), projects = edits || args[0].StartsWith("projects"); int part = 0, parts = 1;
 if (projects) { if (args[0].Split(':') is [_, var s]) { var q = s.Split('/'); part = int.Parse(q[0]) - 1; parts = int.Parse(q[1]); } args = args[1..]; }
+bool fresh = args[0] == "new"; if (fresh) args = args[1..];
 var game = args[0]; var clock = System.Diagnostics.Stopwatch.StartNew();
 var fn = TriggerFunctions.Parse(Encoding.UTF8.GetString(Mpq.Open(Path.Combine(game, "War3Patch.mpq")).Read(@"UI\TriggerData.txt")!));
 var res = new ConcurrentBag<(string Key, bool Stock, string Out, string Map)>();
 var maps = Directory.EnumerateFiles(Path.Combine(game, "Maps"), "*.w3?", SearchOption.AllDirectories).Concat(args.Skip(1)).ToList();
 if (projects) maps = maps.Where((_, i) => i % parts == part).ToList();
+if (fresh) return W3Kit.Tests.NewTests.Run(game, Path.GetFullPath("tools/pjass/pjass.exe")) == 0 ? 0 : 1;
 if (edits) return W3Kit.Tests.EditTests.Run(game, Path.GetFullPath("tools/pjass/pjass.exe"), maps) == 0 ? 0 : 1;
 if (projects) return W3Kit.Tests.ProjectTests.Run(game, maps) == 0 ? 0 : 1;
 Parallel.ForEach(maps, new ParallelOptions { MaxDegreeOfParallelism = 6 }, f =>

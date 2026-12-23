@@ -15,7 +15,7 @@ public sealed record MapView(Func<string, JsonObject?> Json, Func<string?> Scrip
         var gone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in p.Meta["files"]!.AsArray()) { var a = f!["archive"]!.GetValue<string>(); if (File.Exists(p.At(f["path"]!.GetValue<string>()))) files.Add(a); else gone.Add(a); }
         foreach (var top in new[] { "assets", "raw" }) if (Directory.Exists(p.At(top))) foreach (var f in Directory.EnumerateFiles(p.At(top), "*", SearchOption.AllDirectories)) files.Add(Path.GetRelativePath(p.At(top), f).Replace('/', '\\'));
-        return new(st.Json, () => script is null ? null : st.Text(script), n => File.Exists(p.At("terrain/" + n)) ? File.ReadAllBytes(p.At("terrain/" + n)) : null, n => files.Contains(n) || !gone.Contains(n) && source.Has(n));
+        return new(st.Json, () => script is null ? null : st.Text(script), n => st.Bytes("terrain/" + n), n => files.Contains(n) || !gone.Contains(n) && source.Has(n));
     }
     public static MapView Of(Mpq a)
     {
