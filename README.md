@@ -1,6 +1,6 @@
 # w3kit
 
-Редактор карт Warcraft III 1.27b для агента: командная строка, без запуска игры. Готовы импорт, карта с нуля, поиск, правка, рельеф, проверка, сборка и сервер MCP. Замысел и план - в [docs/design.md](docs/design.md), форматы - в [docs/map-format.md](docs/map-format.md).
+Редактор карт Warcraft III 1.27b для агента: командная строка, без запуска игры. Готовы импорт, карта с нуля, поиск, правка, рельеф, рендер, проверка, сборка и сервер MCP. Замысел и план - в [docs/design.md](docs/design.md), форматы - в [docs/map-format.md](docs/map-format.md).
 
 ## Запуск
 Нужен .NET SDK 10. Путь к игре: файл `w3kit.local.json` в корне с `{"game": "D:/Games/..."}`, переменная `W3KIT_GAME` или ключ `--game`. Папка игры только читается.
@@ -21,9 +21,14 @@ w3kit data find footman                найти в игре
 w3kit build -p maps/arena              собрать в maps/arena/build/
 w3kit edit -p maps/arena ops.json      правка пачкой
 w3kit check -p maps/arena              проверка
+w3kit render map -p maps/arena         схема с координатами, --diff 3 - что изменилось после правки 3
+w3kit render scene -p maps/arena --at -600,-1300   вид из игры
+w3kit render object h000 -p maps/arena   карточка: модель, иконка, подсказка
 w3kit undo -p maps/arena               откат
 ```
-`--json` - ответ для программ. Операции и примеры: `w3kit help edit`, `objects`, `placement`, `terrain`, `triggers`, `settings`.
+`--json` - ответ для программ. Операции и примеры: `w3kit help edit`, `objects`, `placement`, `terrain`, `triggers`, `settings`, `render`.
+
+Картинки ложатся в `maps/arena/build/render/` или по ключу `-o`. Для `scene` и `object` нужен Edge или Chrome (свой путь - `W3KIT_BROWSER`), окно не открывается. Модели рисует [mdx-m3-viewer](https://github.com/flowtsohg/mdx-m3-viewer) 5.12.0 (MIT), он лежит в [web](src/W3Kit.Core/Render/web/).
 
 ## pjass
 Скрипт проверяет `pjass.exe` [release-2026-10-13](https://github.com/lep/pjass/releases). Файл кладётся в `tools/pjass/` и в git не попадает. Версия сверяется по SHA-256 из [Pjass.cs](src/W3Kit.Core/Check/Pjass.cs). Без него `check` предупредит, что скрипт не проверен.
@@ -40,4 +45,4 @@ w3kit undo -p maps/arena               откат
 ```powershell
 tests/W3Kit.Tests/bin/Release/net10.0/W3Kit.Tests.exe "<папка игры>"
 ```
-Кодеки на всех картах клиента, около 20 секунд. Весь путь через папку проекта - с первым аргументом `projects:1/4` (четверть карт, 45 секунд) или `projects` (все, около 3 минут). Правки на каждой карте - `edits:1/8` (восьмая часть, около минуты) или `edits`. Карты с нуля на всех тайлсетах - `new`, меньше минуты.
+Кодеки на всех картах клиента, около 20 секунд. Весь путь через папку проекта - с первым аргументом `projects:1/4` (четверть карт, 45 секунд) или `projects` (все, около 3 минут). Правки на каждой карте - `edits:1/8` (восьмая часть, около минуты) или `edits`. Карты с нуля на всех тайлсетах - `new`, меньше минуты. Рендер - `render:1/8`, около минуты.

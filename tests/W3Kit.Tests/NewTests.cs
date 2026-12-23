@@ -27,7 +27,7 @@ static class NewTests
                     foreach (var up in new[] { "north", "south", "east", "west" })
                     {
                         step = "рампа " + up; int k = up is "north" or "east" ? -1 : 1; var at = up is "north" or "south" ? $"0,{600 * k}" : $"{600 * k},0"; E($$"""[{"op":"terrain.ramp","at":[{{at}}],"up":"{{up}}","width":384}]"""); Check(Way().Count == 1, "по рампе не пройти");
-                        var g = Terrain.Read(File.ReadAllBytes(p.At("terrain/war3map.w3e"))); Check(g.Corners.Count(q => q.Ramp) == 12 && g.Corners.Where(q => q.Ramp).All(q => q.CliffType < g.Cliffs.Length), "узор рампы"); w.Undo(false);
+                        var g = Terrain.Read(File.ReadAllBytes(p.At("terrain/war3map.w3e"))); Check(g.Corners.Count(q => q.Ramp) == 12 && g.Corners.Where(q => q.Ramp).All(q => q.CliffType < g.Cliffs.Length), "узор рампы"); using (var data = new W3Kit.Game.GameData(game)) { var rel = new W3Kit.Render.Relief(g, data); Check(rel.Ramps == 2 && rel.Missing.Count == 0, $"рампа в рендере: боков {rel.Ramps}, нет моделей {string.Join(", ", rel.Missing)}"); } w.Undo(false);
                     }
                     step = "вода"; E("""[{"op":"terrain.water","path":[[-9000,-900],[9000,-900]],"width":700,"depth":"deep"}]""".Replace("9000", "2000")); Check(p.Json("info.json") is not null, "info");
                     step = "способность"; E("""[{"op":"object.create","kind":"ability","base":"AHhb","id":"A000","set":{"anam":"Моя способность"}}]"""); var o = File.ReadAllText(p.At("objects/abilities.json")); Check(o.Contains("<A000,DataA1>") && !o.Contains("<AHhb,") && o.Contains("Моя способность, ["), "подсказки остались от основы");

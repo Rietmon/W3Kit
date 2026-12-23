@@ -20,8 +20,13 @@ w3kit - карты Warcraft III 1.27b без запуска игры
   w3kit show <что>                   объект по коду, #номер на карте, регион, триггер, функция, TRIGSTR_n
   w3kit edit <ops.json | ->          правка пачкой: всё или ничего; --dry-run только показать
   w3kit check                        ошибки, появившиеся после импорта; --all вся карта
+  w3kit render map                   схема сверху с координатами, png
+      --rect л,н,п,в | --at x,y | --n номер   что в кадре; --size точек; --layers units,doodads,regions,grid,labels,pathing
+      --diff N                       что изменилось после правки N, 0 - с импорта
+  w3kit render scene                 вид из игры, jpg; --view game|over|top --camera имя --distance N --pitch N --yaw N
+  w3kit render object <код>          карточка: модель, иконка, подсказка
   w3kit undo | redo | log            откат, возврат, журнал правок
-  w3kit help [тема]                  edit objects placement terrain triggers settings
+  w3kit help [тема]                  edit objects placement terrain triggers settings render
   w3kit mcp                          сервер MCP для агента (stdin, stdout)
   w3kit data find <текст>            поиск по игре; --kind unit|item|ability|buff|upgrade|destructable|doodad|native|field
   w3kit data show <код>              карточка объекта игры или натив
@@ -36,11 +41,13 @@ var pos = new List<string>(); var opt = new Dictionary<string, string>(); bool j
 var line = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 try
 {
+    // --at=-600,0 то же, что --at -600,0.
+    args = args.SelectMany(x => x.StartsWith("--") && x.IndexOf('=') is > 0 and var k ? new[] { x[..k], x[(k + 1)..] } : [x]).ToArray();
     for (int i = 0; i < args.Length; i++)
     {
         var a = args[i]; if (a is "-p") a = "--project"; if (a is "-o") a = "--output"; if (a is "-h" or "--help") { Console.WriteLine(Usage); return 0; }
         if (a is "--json" or "--all" or "--dry-run" or "--force") opt[a] = "";
-        else if (a is "--project" or "--output" or "--in" or "--near" or "--kind" or "--limit" or "--offset" or "--game" or "--size" or "--tileset" or "--players" or "--name" or "--rect" or "--step" or "--path") opt[a] = i + 1 < args.Length ? args[++i] : throw new UserError("BAD_ARGS", $"после {a} нужно значение");
+        else if (a is "--project" or "--output" or "--in" or "--near" or "--kind" or "--limit" or "--offset" or "--game" or "--tileset" or "--players" or "--name" or "--rect" or "--step" or "--path" or "--at" or "--n" or "--size" or "--layers" or "--diff" or "--view" or "--camera" or "--distance" or "--pitch" or "--yaw") opt[a] = i + 1 < args.Length ? args[++i] : throw new UserError("BAD_ARGS", $"после {a} нужно значение");
         else if (a.StartsWith("--")) throw new UserError("BAD_ARGS", $"неизвестный ключ {a}", "w3kit --help");
         else pos.Add(a);
     }
@@ -48,6 +55,8 @@ try
     if (pos[0] == "help") { Console.WriteLine(pos.Count == 1 ? Usage + "\n" : Help.Get(pos[1])); return 0; }
     int Num(string k, int d) => !opt.TryGetValue(k, out var v) ? d : int.TryParse(v, out int n) && n >= 0 ? n : throw new UserError("BAD_ARGS", $"{k}: нужно целое число от 0");
     double[]? Four(string k) => !opt.TryGetValue(k, out var v) ? null : v.Split(',').Select(x => double.TryParse(x, CultureInfo.InvariantCulture, out var d) ? d : double.NaN).ToArray() is { Length: 4 } q && q.All(double.IsFinite) ? q : throw new UserError("BAD_ARGS", $"{k}: нужно четыре числа через запятую");
+    double? Real(string k) => !opt.TryGetValue(k, out var v) ? null : double.TryParse(v, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d) ? d : throw new UserError("BAD_ARGS", $"{k}: нужно число"); int? Whole(string k) => opt.ContainsKey(k) ? Num(k, 0) : null;
+    Shot Shot() => new() { Rect = Four("--rect"), At = opt.TryGetValue("--at", out var p) ? Near(p + ",0")![..2].Select(x => (double)x).ToArray() : null, N = Whole("--n"), Camera = opt.GetValueOrDefault("--camera"), View = opt.GetValueOrDefault("--view"), Output = opt.GetValueOrDefault("--output"), Distance = Real("--distance"), Pitch = Real("--pitch"), Yaw = Real("--yaw"), Layers = opt.TryGetValue("--layers", out var l) ? l.Split(',', StringSplitOptions.RemoveEmptyEntries) : null, Size = Whole("--size"), Diff = Whole("--diff"), Limit = Num("--limit", 60) };
     string Arg(int i, string what) => pos.Count > i ? pos[i] : throw new UserError("BAD_ARGS", $"не хватает аргумента: {what}", "w3kit --help");
     string game = Setting(opt.GetValueOrDefault("--game"), "W3KIT_GAME", "game"), pjass = Setting(null, "W3KIT_PJASS", "pjass") is { Length: > 0 } pj ? pj : Up(Path.Combine("tools", "pjass", "pjass.exe")) ?? "";
     if (pos[0] == "mcp") return W3Kit.Cli.Mcp.Run(game, pjass);
@@ -58,6 +67,7 @@ try
         "import" => w.Import(Arg(1, "карта"), Arg(2, "папка проекта")),
         "new" => w.New(Arg(1, "папка проекта"), opt.GetValueOrDefault("--name"), opt.GetValueOrDefault("--size", "64x64"), opt.GetValueOrDefault("--tileset", "L"), Num("--players", 2)),
         "terrain" => w.Terrain(Four("--rect"), opt.ContainsKey("--step") ? Num("--step", 1) : null, Four("--path")),
+        "render" => Arg(1, "map, scene или object") switch { "map" => w.RenderMap(Shot()), "scene" => w.RenderScene(Shot()), "object" => w.RenderObject(Arg(2, "код объекта"), opt.GetValueOrDefault("--output")), var x => throw new UserError("BAD_ARGS", $"нет вида {x}", "map", "scene", "object") },
         "status" => w.Status(),
         "build" => w.Build(opt.GetValueOrDefault("--output"), opt.ContainsKey("--force")),
         "edit" => EditFrom(w, Arg(1, "файл с операциями"), opt.ContainsKey("--dry-run")),
@@ -66,7 +76,7 @@ try
         "find" => w.Find(pos.ElementAtOrDefault(1), opt.GetValueOrDefault("--in", "").Split(',', StringSplitOptions.RemoveEmptyEntries), Near(opt.GetValueOrDefault("--near")), limit, offset),
         "show" => w.Show(Arg(1, "что показать"), all),
         "data" => Arg(1, "find или show") switch { "find" => w.DataFind(Arg(2, "текст"), opt.GetValueOrDefault("--kind"), limit, offset), "show" => w.DataShow(Arg(2, "код"), all), var x => throw new UserError("BAD_ARGS", $"нет команды data {x}", "find", "show") },
-        var x => throw new UserError("BAD_ARGS", $"нет команды {x}", "import", "new", "terrain", "status", "build", "find", "show", "data", "edit", "check", "undo", "redo", "log", "help", "mcp"),
+        var x => throw new UserError("BAD_ARGS", $"нет команды {x}", "import", "new", "terrain", "render", "status", "build", "find", "show", "data", "edit", "check", "undo", "redo", "log", "help", "mcp"),
     };
     if (json) Console.WriteLine(r.ToJsonString(line)); else Print(r, "");
     return 0;

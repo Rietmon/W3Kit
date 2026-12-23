@@ -39,7 +39,7 @@ public sealed partial class Workspace
     public JsonObject Edit(JsonArray ops, bool dryRun, string? summary)
     {
         if (ops.Count == 0) throw new UserError("BAD_OP", "список операций пуст");
-        using var history = new History(Project); _project = MapProject.Open(Project.Root); _mapGame?.Dispose(); _mapGame = null; _objects = null; _strings = null; _fns = null;
+        using var history = new History(Project); _project = MapProject.Open(Project.Root); _mapGame?.Dispose(); _mapGame = null; _objects = null; _props.Clear(); _strings = null; _fns = null;
         var script = ScriptPath() ?? throw new UserError("NO_SCRIPT", "в карте нет war3map.j");
         var st = new Staging(Project); var ed = new Editor(st, MapGame, script); ed.Apply(ops); var files = st.Result();
         foreach (var c in MapFiles.Json) if (files.TryGetValue(c.Path, out var b) && b is not null)

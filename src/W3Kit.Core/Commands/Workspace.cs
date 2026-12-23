@@ -24,8 +24,8 @@ public sealed partial class Workspace(string gameDir, string projectDir, string 
         {
             if (_mapGame is not null) return _mapGame;
             var files = Project.Meta["files"]!.AsArray().Where(f => f!["kind"]!.GetValue<string>() == "raw").ToDictionary(f => f!["archive"]!.GetValue<string>(), f => f!["path"]!.GetValue<string>(), StringComparer.OrdinalIgnoreCase);
-            var info = Project.Json("info.json"); int set = info?["gameDataSet"]?.GetValue<int>() ?? 0, flags = info?["flags"]?.GetValue<int>() ?? 0;
-            return _mapGame = new(NeedGame(), n => files.TryGetValue(n, out var p) && File.Exists(Project.At(p)) ? File.ReadAllBytes(Project.At(p)) : null, set == 2 || set == 0 && (flags & 4) != 0 ? "Melee_V0" : "Custom_V1");
+            var info = Project.Json("info.json"); bool roc = (info?["version"]?.GetValue<int>() ?? 25) < 25; int set = info?["gameDataSet"]?.GetValue<int>() ?? 0, flags = info?["flags"]?.GetValue<int>() ?? 0;
+            return _mapGame = new(NeedGame(), n => files.TryGetValue(n, out var p) && File.Exists(Project.At(p)) ? File.ReadAllBytes(Project.At(p)) : null, GameData.SetOf(roc, set == 2 || set is not 1 && (flags & 4) != 0));
         }
     }
 

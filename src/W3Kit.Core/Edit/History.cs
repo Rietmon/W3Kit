@@ -77,6 +77,12 @@ public sealed class History : IDisposable
         SetHead(redo ? rev : rev - 1);
         return new() { ["ok"] = true, ["rev"] = Head, [redo ? "redone" : "undone"] = m["summary"]!.DeepClone(), ["files"] = new JsonArray(m["files"]!.AsArray().Select(f => (JsonNode)S(f!, "path")!).ToArray()) };
     }
+    /// <summary>Файлы проекта такими, какими были после правки rev; 0 - до первой правки.</summary>
+    public Func<string, byte[]?> At(int rev)
+    {
+        var old = new Dictionary<string, byte[]?>(); for (int r = Head; r > rev; r--) { if (!Directory.Exists(Entry(r))) throw new UserError("NOTHING", $"правки {r} уже нет в журнале, хранятся последние {Keep}"); foreach (var f in Meta(r)["files"]!.AsArray()) old[S(f!, "path")!] = S(f!, "before") is null ? null : File.ReadAllBytes(Path.Combine(Entry(r), "before-" + f!["i"])); }
+        return rel => old.TryGetValue(rel, out var b) ? b : File.Exists(_p.At(rel)) ? File.ReadAllBytes(_p.At(rel)) : null;
+    }
     public JsonObject Log(int limit)
     {
         int head = Head; var a = new JsonArray();

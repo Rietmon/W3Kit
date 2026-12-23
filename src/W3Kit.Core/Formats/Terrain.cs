@@ -28,12 +28,24 @@ public sealed class Terrain
         ref var a = ref At(x, y); ref var b = ref At(x + 1, y); ref var c = ref At(x, y + 1); ref var d = ref At(x + 1, y + 1);
         return (a.Layer != b.Layer || a.Layer != c.Layer || a.Layer != d.Layer) && !(a.Ramp && b.Ramp && c.Ramp && d.Ramp);
     }
+    /// <summary>Прямая рампа: отмечены все четыре угла, две соседние стороны на разных уровнях. На изломах рампы подъёма нет.</summary>
+    public bool Slope(int x, int y)
+    {
+        if (x < 0 || y < 0 || x >= Width || y >= Height) return false; ref var a = ref At(x, y); ref var b = ref At(x + 1, y); ref var c = ref At(x, y + 1); ref var d = ref At(x + 1, y + 1);
+        return a.Ramp && b.Ramp && c.Ramp && d.Ramp && (a.Layer == b.Layer && c.Layer == d.Layer && a.Layer != c.Layer || a.Layer == c.Layer && b.Layer == d.Layer && a.Layer != b.Layer);
+    }
+    /// <summary>Высота угла так, как её видно: нижний угол рампы игра поднимает на пол-уровня, поэтому склон занимает два тайла.</summary>
+    public float Surface(int x, int y)
+    {
+        ref var c = ref At(x, y); for (int j = y - 1; j <= y; j++) for (int i = x - 1; i <= x; i++) if (Slope(i, j) && c.Layer == Math.Min(Math.Min(At(i, j).Layer, At(i + 1, j).Layer), Math.Min(At(i, j + 1).Layer, At(i + 1, j + 1).Layer))) return c.Height + 64;
+        return c.Height;
+    }
     public bool Inside(double x, double y) => x >= OffsetX && y >= OffsetY && x <= OffsetX + Width * 128 && y <= OffsetY + Height * 128;
     /// <summary>Высота земли в точке карты. Точка должна быть внутри.</summary>
     public float HeightAt(double x, double y)
     {
         double fx = (x - OffsetX) / 128, fy = (y - OffsetY) / 128; int ix = Math.Min((int)fx, Width - 1), iy = Math.Min((int)fy, Height - 1); double u = fx - ix, v = fy - iy;
-        return (float)((At(ix, iy).Height * (1 - u) + At(ix + 1, iy).Height * u) * (1 - v) + (At(ix, iy + 1).Height * (1 - u) + At(ix + 1, iy + 1).Height * u) * v);
+        return (float)((Surface(ix, iy) * (1 - u) + Surface(ix + 1, iy) * u) * (1 - v) + (Surface(ix, iy + 1) * (1 - u) + Surface(ix + 1, iy + 1) * u) * v);
     }
     /// <summary>Глубина воды в точке, координаты в тайлах.</summary>
     public float Depth(double fx, double fy, float waterOffset)

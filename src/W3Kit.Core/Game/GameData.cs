@@ -33,7 +33,7 @@ public sealed class GameData : IDisposable
     readonly Dictionary<string, List<Field>> _fields = [];
 
     /// <param name="over">Файлы карты, перекрывающие клиент.</param>
-    /// <param name="set">Набор баланса: Custom_V1 или Melee_V0.</param>
+    /// <param name="set">Набор баланса, см. SetOf.</param>
     public GameData(string dir, Func<string, byte[]?>? over = null, string set = "Custom_V1")
     {
         _over = over; _set = set; Dataset = set;
@@ -43,8 +43,10 @@ public sealed class GameData : IDisposable
             _chain.Add(Mpq.Open(p));
         }
     }
+    /// <summary>V0 - Reign of Chaos, V1 - The Frozen Throne. Папки Melee_V1 в клиенте нет: обычная битва TFT - это общая папка Units.</summary>
+    public static string SetOf(bool roc, bool melee) => (melee ? "Melee_V" : "Custom_V") + (roc ? 0 : 1);
     public string Dataset { get; }
-    public void Dispose() { foreach (var a in _chain) a.Dispose(); }
+    public void Dispose() { foreach (var a in _chain.Concat(_sets.Values.SelectMany(x => x))) a.Dispose(); }
 
     public byte[]? Read(string name)
     {
@@ -53,6 +55,13 @@ public sealed class GameData : IDisposable
         foreach (var a in _chain) if (a.Has(name)) return a.Read(name);
         return null;
     }
+    /// <summary>Файл с учётом тайлсета: свои деревья, обрывы и вода лежат в отдельном архиве внутри архива игры.</summary>
+    public byte[]? Read(string name, char tileset)
+    {
+        if (_over?.Invoke(name) is { } o) return o; if (!_sets.TryGetValue(tileset, out var l)) { _sets[tileset] = l = []; foreach (var a in _chain) if (a.Has(tileset + ".mpq") && a.Read(tileset + ".mpq") is { } b) l.Add(Mpq.Open(b)); }
+        foreach (var a in l) if (a.Has(name)) return a.Read(name); return Read(name);
+    }
+    readonly Dictionary<char, List<Mpq>> _sets = [];
     public bool HasFile(string name) => _over?.Invoke(name) is not null || _chain.Any(a => a.Has(name));
     public string Text(string name) => Read(name) is { } b ? Encoding.UTF8.GetString(b).TrimStart('\uFEFF') : "";
     public TriggerFunctions Triggers() => TriggerFunctions.Parse(Text(@"UI\TriggerData.txt"));

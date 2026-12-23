@@ -10,7 +10,7 @@ public static class Help
         ("edit", """
         Пачка операций: {"dry_run": false, "summary": "что сделано", "ops": [{"op": "...", ...}]}. Выполняется вся или никак.
         После правки сам проверяется скрипт и ссылки: если появилась ошибка, ничего не записывается.
-        Темы: objects, placement, terrain, triggers, settings. Откат: undo, redo, log.
+        Темы: objects, placement, terrain, triggers, settings, render. Откат: undo, redo, log.
         """),
         ("objects", """
         object.create  kind, base, id?, set?     новый объект от основы игры или своего объекта. Без id код подберётся сам
@@ -72,6 +72,17 @@ public static class Help
         string.set     text, id?     строка карты; без id создаётся новая
         constant.set   key, value, section?, file? (misc - игровые константы, skin - интерфейс)
         Новые игроки, силы, камеры, звуки, константы доступности и импорт файлов командами пока не делаются.
+        """),
+        ("render", """
+        map      схема сверху с координатами, быстро: расстановка, рельеф, проходы. diff N - что изменилось после правки N, 0 - с импорта
+        scene    вид из игры: модели, клиффы, рампы, вода, тени
+        object   карточка по id: модель, иконка, числа, подсказка
+        Кадр: rect (слева, снизу, справа, сверху) | at x,y | n номер юнита или декорации | camera имя камеры из карты. Без него - вся карта.
+        scene: view game (у точки, как в игре) | over (вся карта под углом) | top (сверху); distance 1650, pitch 56, yaw 90 - как в игре.
+        layers: units doodads regions grid labels pathing. pathing: красное - нельзя ходить, жёлтое - нельзя строить.
+        В ответе objects с px - место в кадре. missing - чего нет ни в карте, ни в игре, вместо модели яркий куб.
+        Из пикселя схемы в точку карты - формула toMap.
+        check не видит здание, перекрывшее рампу или проход: после расстановки зданий смотри картинку.
         """),
     ];
     public static string Get(string? topic) => topic is null or "" ? "Темы: " + string.Join(", ", Topics.Select(t => t.Topic)) + "\n\n" + Topics[0].Text
