@@ -30,6 +30,12 @@ w3kit undo -p maps/arena               откат
 
 Картинки ложатся в `maps/arena/build/render/` или по ключу `-o`. Для `scene` и `object` нужен Edge или Chrome (свой путь - `W3KIT_BROWSER`), окно не открывается. Модели рисует [mdx-m3-viewer](https://github.com/flowtsohg/mdx-m3-viewer) 5.12.0 (MIT), он лежит в [web](src/W3Kit.Core/Render/web/).
 
+## Арена
+[maps/survival](maps/survival/) - карта на выживание, целиком собранная через w3kit: `make.mjs` создаёт её с нуля (таблицы баланса внутри), `script/*.j` - логика, `simulate.mjs` доигрывает партии на заглушках без игры.
+```powershell
+node maps/survival/make.mjs
+```
+
 ## pjass
 Скрипт проверяет `pjass.exe` [release-2026-10-13](https://github.com/lep/pjass/releases). Файл кладётся в `tools/pjass/` и в git не попадает. Версия сверяется по SHA-256 из [Pjass.cs](src/W3Kit.Core/Check/Pjass.cs). Без него `check` предупредит, что скрипт не проверен.
 
