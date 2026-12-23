@@ -1,6 +1,6 @@
 # w3kit
 
-Редактор карт Warcraft III 1.27b для агента: командная строка, без запуска игры. Готовы импорт, карта с нуля, поиск, правка, рельеф, рендер, проверка, сборка и сервер MCP. Замысел и план - в [docs/design.md](docs/design.md), форматы - в [docs/map-format.md](docs/map-format.md).
+Редактор карт Warcraft III 1.27b для агента: командная строка, без запуска игры. Готовы импорт, карта с нуля, поиск, правка, рельеф, свои модели и звук, ролики, рендер, проверка, сборка и сервер MCP. Замысел и план - в [docs/design.md](docs/design.md), форматы - в [docs/map-format.md](docs/map-format.md).
 
 ## Запуск
 Нужен .NET SDK 10. Путь к игре: файл `w3kit.local.json` в корне с `{"game": "D:/Games/..."}`, переменная `W3KIT_GAME` или ключ `--game`. Папка игры только читается.
@@ -26,7 +26,7 @@ w3kit render scene -p maps/arena --at -600,-1300   вид из игры
 w3kit render object h000 -p maps/arena   карточка: модель, иконка, подсказка
 w3kit undo -p maps/arena               откат
 ```
-`--json` - ответ для программ. Операции и примеры: `w3kit help edit`, `objects`, `placement`, `terrain`, `triggers`, `settings`, `render`.
+`--json` - ответ для программ. Операции и примеры: `w3kit help edit`, `objects`, `placement`, `terrain`, `triggers`, `assets`, `cinema`, `settings`, `render`.
 
 Картинки ложатся в `maps/arena/build/render/` или по ключу `-o`. Для `scene` и `object` нужен Edge или Chrome (свой путь - `W3KIT_BROWSER`), окно не открывается. Модели рисует [mdx-m3-viewer](https://github.com/flowtsohg/mdx-m3-viewer) 5.12.0 (MIT), он лежит в [web](src/W3Kit.Core/Render/web/).
 
@@ -34,6 +34,12 @@ w3kit undo -p maps/arena               откат
 [maps/survival](maps/survival/) - карта на выживание, целиком собранная через w3kit: `make.mjs` создаёт её с нуля (таблицы баланса внутри), `script/*.j` - логика, `simulate.mjs` доигрывает партии на заглушках без игры.
 ```powershell
 node maps/survival/make.mjs
+```
+
+## Демо импорта и роликов
+[maps/intro](maps/intro/) - модель из OBJ, иконка из PNG, озвучка и заставка с пропуском по Esc. `make.mjs` сам создаёт все файлы: картинки, модель, звон и голос (системный голос Windows).
+```powershell
+node maps/intro/make.mjs
 ```
 
 ## pjass
