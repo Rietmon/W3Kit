@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><RootNamespace>W3Kit</RootNamespace></PropertyGroup>
+  <ItemGroup><PackageReference Include="War3Net.IO.Compression" Version="7.0.0" /></ItemGroup>
+</Project>
