@@ -1,6 +1,6 @@
 # w3kit
 
-Редактор карт Warcraft III 1.27b для агента: командная строка, без запуска игры. Сейчас готово чтение: импорт, сборка, поиск. Замысел и план - в [docs/design.md](docs/design.md), форматы - в [docs/map-format.md](docs/map-format.md).
+Редактор карт Warcraft III 1.27b для агента: командная строка, без запуска игры. Готовы импорт, поиск, правка, проверка, сборка и сервер MCP. Замысел и план - в [docs/design.md](docs/design.md), форматы - в [docs/map-format.md](docs/map-format.md).
 
 ## Запуск
 Нужен .NET SDK 10. Путь к игре: файл `w3kit.local.json` в корне с `{"game": "D:/Games/..."}`, переменная `W3KIT_GAME` или ключ `--game`. Папка игры только читается.
@@ -17,13 +17,25 @@ w3kit find -p maps/arena --near 0,0,600
 w3kit show -p maps/arena h000          карточка объекта, * - изменённые поля
 w3kit data find footman                найти в игре
 w3kit build -p maps/arena              собрать в maps/arena/build/
+w3kit edit -p maps/arena ops.json      правка пачкой
+w3kit check -p maps/arena              проверка
+w3kit undo -p maps/arena               откат
 ```
-`--json` - ответ для программ.
+`--json` - ответ для программ. Операции и примеры: `w3kit help edit`, `objects`, `placement`, `triggers`, `settings`.
 
-Файлы проекта можно править руками, сборка их проверит. Правка дерева триггеров, расстановки юнитов и регионов пока не меняет `script/war3map.j`, а игра исполняет именно его: это этап 2.
+## pjass
+Скрипт проверяет `pjass.exe` [release-2026-10-13](https://github.com/lep/pjass/releases). Файл кладётся в `tools/pjass/` и в git не попадает. Версия сверяется по SHA-256 из [Pjass.cs](src/W3Kit.Core/Check/Pjass.cs). Без него `check` предупредит, что скрипт не проверен.
+
+## Подключение агента
+Сервер MCP: `w3kit mcp`. Пример `.mcp.json`:
+```json
+{"mcpServers": {"w3kit": {"command": "C:/Projects/wc3 maps/src/W3Kit.Cli/bin/Release/net10.0/w3kit.exe", "args": ["mcp"]}}}
+```
+
+Файлы проекта можно править и руками, сборка их проверит. Но расстановку, регионы и триггеры меняй через `edit`: игра исполняет `script/war3map.j`, а он обновляется только операциями.
 
 ## Проверка
 ```powershell
 tests/W3Kit.Tests/bin/Release/net10.0/W3Kit.Tests.exe "<папка игры>"
 ```
-Кодеки на всех картах клиента, около 20 секунд. Весь путь через папку проекта - с первым аргументом `projects:1/4` (четверть карт, 45 секунд) или `projects` (все, около 3 минут).
+Кодеки на всех картах клиента, около 20 секунд. Весь путь через папку проекта - с первым аргументом `projects:1/4` (четверть карт, 45 секунд) или `projects` (все, около 3 минут). Правки на каждой карте - `edits:1/8` (восьмая часть, 40 секунд) или `edits`.
