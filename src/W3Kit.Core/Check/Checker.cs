@@ -74,6 +74,7 @@ public sealed class Checker(MapView map, GameData game, string pjass)
         {
             int V(string k) => i[k]!.GetValue<int>(); if (V("playableWidth") + V("margin.left") + V("margin.right") != t.Width || V("playableHeight") + V("margin.bottom") + V("margin.top") != t.Height) Warn("SIZE", "info.json", "размер карты в настройках не совпадает с рельефом");
             if (i["players"]!.AsArray().Count is 0 or > 12) Bad("PLAYERS", "info.json", "игроков должно быть от 1 до 12");
+            if (i["players"]!.AsArray().Count == 1) Warn("SOLO", "info.json", "в карте один слот: игра потребует соперника и не начнётся. Нужен ещё компьютерный игрок в другой команде, new --players 1 создаёт его сам");
         }
         return t;
     }

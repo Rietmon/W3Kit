@@ -93,7 +93,7 @@ public static class Help
         ("settings", """
         map.set        name?, author?, description?, recommended?, loadingTitle?, loadingSubtitle?, loadingText?, melee?
         player.set     slot, name?, race? (selectable human orc undead nightelf), start?[x,y], controller? (user computer neutral rescuable)
-        force.set      forces: [{name, players: [0, 1], allied?=true, vision?=true}]     все команды сразу, каждый игрок ровно в одной
+        force.set      forces: [{name, players: [0, 1], allied?=true, vision?=true}]     все команды сразу, каждый игрок ровно в одной. В карте на одного игрока new добавляет компьютерного игрока 1 в другой команде: без него игра не начнётся
         string.set     text, id?     строка карты; без id создаётся новая
         constant.set   key, value, section?, file? (misc - игровые константы, skin - интерфейс)
         Новых игроков в готовую карту и доступность технологий командами пока не добавить.
