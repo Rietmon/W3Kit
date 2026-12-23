@@ -21,7 +21,7 @@ static class Mcp
       "inputSchema":{"type":"object","properties":{"project":{"type":"string"},"text":{"type":"string"},"show":{"type":"string"},"in":{"type":"array","items":{"enum":["objects","units","doodads","regions","cameras","sounds","triggers","functions","strings","files"]}},"near":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"x, y, радиус"},"all":{"type":"boolean","description":"для show: и пустые поля"},"limit":{"type":"integer"},"offset":{"type":"integer"}},"required":["project"]}},
      {"name":"data","description":"Данные самой игры 1.27b: юниты, предметы, способности, поля объектов (kind=field), функции JASS (kind=native). text - поиск, show - карточка по коду.",
       "inputSchema":{"type":"object","properties":{"text":{"type":"string"},"show":{"type":"string"},"kind":{"enum":["unit","item","ability","buff","upgrade","destructable","doodad","native","field"]},"all":{"type":"boolean"},"limit":{"type":"integer"},"offset":{"type":"integer"}}}},
-     {"name":"edit","description":"Правка карты пачкой операций: всё или ничего, с проверкой скрипта и ссылок. Операции: object.create/set/reset/delete, unit.add/set/remove, doodad.*, region.*, terrain.raise/flatten/smooth/noise/cliff/ramp/water/tile, trigger.add/set/remove, variable.add, function.set/remove, map.set, player.set, string.set, constant.set. Параметры - в help.",
+     {"name":"edit","description":"Правка карты пачкой операций: всё или ничего, с проверкой скрипта и ссылок. Операции: object.create/set/reset/delete, unit.add/set/remove, doodad.*, region.*, terrain.raise/flatten/smooth/noise/cliff/ramp/water/tile, asset.add/remove (свои модели, текстуры, звук), icon.add, sound.add/remove, camera.add/set/remove, cinematic.add (ролик из кадров), trigger.add/set/remove, variable.add, function.set/remove, map.set, player.set, string.set, constant.set. Параметры - в help.",
       "inputSchema":{"type":"object","properties":{"project":{"type":"string"},"ops":{"type":"array","items":{"type":"object","properties":{"op":{"type":"string"}},"required":["op"]}},"dry_run":{"type":"boolean"},"summary":{"type":"string"}},"required":["project","ops"]}},
      {"name":"terrain","description":"Рельеф карты текстом, север сверху: уровни клиффов, рампы, вода, деревья, старты. path: дойдёт ли юнит из точки в точку. Правится через edit, тема help - terrain.",
       "inputSchema":{"type":"object","properties":{"project":{"type":"string"},"rect":{"type":"array","items":{"type":"number"},"minItems":4,"maxItems":4,"description":"слева, снизу, справа, сверху"},"step":{"type":"integer","description":"тайлов на символ"},"path":{"type":"array","items":{"type":"number"},"minItems":4,"maxItems":4,"description":"x1, y1, x2, y2"}},"required":["project"]}},
@@ -31,7 +31,7 @@ static class Mcp
       "inputSchema":{"type":"object","properties":{"project":{"type":"string"},"all":{"type":"boolean"},"limit":{"type":"integer"},"offset":{"type":"integer"}},"required":["project"]}},
      {"name":"history","description":"Журнал правок: log, undo, redo.",
       "inputSchema":{"type":"object","properties":{"project":{"type":"string"},"action":{"enum":["log","undo","redo"]},"limit":{"type":"integer"}},"required":["project","action"]}},
-     {"name":"help","description":"Параметры операций edit с примерами. Темы: edit, objects, placement, terrain, triggers, settings, render.",
+     {"name":"help","description":"Параметры операций edit с примерами. Темы: edit, objects, placement, terrain, triggers, assets, cinema, settings, render.",
       "inputSchema":{"type":"object","properties":{"topic":{"type":"string"}}}}
     ]
     """;
@@ -49,7 +49,7 @@ static class Mcp
                 var p = m["params"] as JsonObject ?? [];
                 JsonNode? result = method switch
                 {
-                    "initialize" => new JsonObject { ["protocolVersion"] = p["protocolVersion"]?.GetValue<string>() is { } v && Versions.Contains(v) ? v : Versions[0], ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() }, ["serverInfo"] = new JsonObject { ["name"] = "w3kit", ["version"] = "0.5.0" }, ["instructions"] = "Редактор карт Warcraft III 1.27b. Порядок: map import, find и data, help по нужной теме, edit, check, render, map build. После расстановки и рельефа смотри на результат через render." },
+                    "initialize" => new JsonObject { ["protocolVersion"] = p["protocolVersion"]?.GetValue<string>() is { } v && Versions.Contains(v) ? v : Versions[0], ["capabilities"] = new JsonObject { ["tools"] = new JsonObject() }, ["serverInfo"] = new JsonObject { ["name"] = "w3kit", ["version"] = "0.6.0" }, ["instructions"] = "Редактор карт Warcraft III 1.27b. Порядок: map import, find и data, help по нужной теме, edit, check, render, map build. После расстановки и рельефа смотри на результат через render." },
                     "ping" => new JsonObject(), "tools/list" => new JsonObject { ["tools"] = JsonNode.Parse(ToolsJson) },
                     "tools/call" => Call(p["name"]?.GetValue<string>() ?? "", p["arguments"] as JsonObject ?? []), _ => null,
                 };

@@ -8,7 +8,7 @@ namespace W3Kit.Edit;
 /// <summary>Правки в памяти. На диск попадают все сразу или никакие.</summary>
 public sealed class Staging(MapProject project)
 {
-    readonly Dictionary<string, (JsonObject Doc, string Before)> _json = []; readonly Dictionary<string, string?> _text = []; readonly Dictionary<string, byte[]> _bytes = [];
+    readonly Dictionary<string, (JsonObject Doc, string Before)> _json = []; readonly Dictionary<string, string?> _text = []; readonly Dictionary<string, byte[]?> _bytes = [];
     public MapProject Project => project;
 
     public JsonObject? Json(string rel)
@@ -24,8 +24,15 @@ public sealed class Staging(MapProject project)
         return File.Exists(project.At(rel)) ? BinJson.FromBytes(File.ReadAllBytes(project.At(rel))) : null;
     }
     public byte[]? Bytes(string rel) => _bytes.TryGetValue(rel, out var b) ? b : File.Exists(project.At(rel)) ? File.ReadAllBytes(project.At(rel)) : null;
-    public void SetBytes(string rel, byte[] data) => _bytes[rel] = data;
+    public void SetBytes(string rel, byte[]? data) => _bytes[rel] = data;
     public void SetText(string rel, string? text) => _text[rel] = text;
+
+    // ---------- свои файлы ----------
+    readonly Dictionary<string, bool> _assets = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Добавленные (true) и удалённые (false) в этой пачке файлы карты по имени в архиве.</summary>
+    public IReadOnlyDictionary<string, bool> Assets => _assets;
+    public byte[]? Asset(string archive) => Bytes(project.AssetPath(archive));
+    public void SetAsset(string archive, byte[]? data) { _assets[archive] = data is not null; SetBytes(project.AssetPath(archive), data); }
 
     public Dictionary<string, byte[]?> Result()
     {
@@ -36,7 +43,7 @@ public sealed class Staging(MapProject project)
             var old = File.Exists(project.At(rel)) ? File.ReadAllBytes(project.At(rel)) : null; var now = t is null ? null : BinJson.ToBytes(t);
             if (old is null ? now is not null : now is null || !old.AsSpan().SequenceEqual(now)) r[rel] = now;
         }
-        foreach (var (rel, b) in _bytes) if (!File.Exists(project.At(rel)) || !File.ReadAllBytes(project.At(rel)).AsSpan().SequenceEqual(b)) r[rel] = b;
+        foreach (var (rel, b) in _bytes) if (b is null ? File.Exists(project.At(rel)) : !File.Exists(project.At(rel)) || !File.ReadAllBytes(project.At(rel)).AsSpan().SequenceEqual(b)) r[rel] = b;
         return r;
     }
 }

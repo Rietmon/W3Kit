@@ -26,7 +26,7 @@ w3kit - карты Warcraft III 1.27b без запуска игры
   w3kit render scene                 вид из игры, jpg; --view game|over|top --camera имя --distance N --pitch N --yaw N
   w3kit render object <код>          карточка: модель, иконка, подсказка
   w3kit undo | redo | log            откат, возврат, журнал правок
-  w3kit help [тема]                  edit objects placement terrain triggers settings render
+  w3kit help [тема]                  edit objects placement terrain triggers assets cinema settings render
   w3kit mcp                          сервер MCP для агента (stdin, stdout)
   w3kit data find <текст>            поиск по игре; --kind unit|item|ability|buff|upgrade|destructable|doodad|native|field
   w3kit data show <код>              карточка объекта игры или натив

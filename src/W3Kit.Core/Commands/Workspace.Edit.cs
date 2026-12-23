@@ -24,14 +24,14 @@ public sealed partial class Workspace
     {
         using var src = Project.OpenSource(); var st = new Staging(Project); var was = MapView.Of(src); var now = MapView.Of(st, ScriptPath(), src);
         bool same = was.Script() == now.Script();
-        return Except(new Checker(now, MapGame, pjass).Run(!same), new Checker(was, MapGame, pjass).Run(!same));
+        return Except(new Checker(now, MapGame, pjass).Run(!same, true), new Checker(was, MapGame, pjass).Run(!same, true));
     }
 
     /// <param name="all">Вместе с тем, что было в исходной карте.</param>
     public JsonObject Check(bool all, int limit, int offset)
     {
         List<Issue> l;
-        if (all) { using var src = Project.OpenSource(); l = new Checker(MapView.Of(new Staging(Project), ScriptPath(), src), MapGame, pjass).Run(); } else l = NewIssues();
+        if (all) { using var src = Project.OpenSource(); l = new Checker(MapView.Of(new Staging(Project), ScriptPath(), src), MapGame, pjass).Run(true, true); } else l = NewIssues();
         var r = new JsonObject { ["ok"] = !l.Any(i => i.Error), ["errors"] = l.Count(i => i.Error), ["warnings"] = l.Count(i => !i.Error), ["scope"] = all ? "вся карта" : "только появившееся после импорта, вся карта - с all" };
         r["issues"] = new JsonArray(l.Skip(offset).Take(limit).Select(i => (JsonNode)i.Json()).ToArray()); if (offset + limit < l.Count) r["next"] = offset + limit; return r;
     }

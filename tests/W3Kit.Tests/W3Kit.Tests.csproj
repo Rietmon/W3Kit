@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><RootNamespace>W3Kit.Tests</RootNamespace></PropertyGroup>
+  <PropertyGroup><OutputType>Exe</OutputType><RootNamespace>W3Kit.Tests</RootNamespace><NoWarn>$(NoWarn);CA1416</NoWarn></PropertyGroup>
   <ItemGroup><ProjectReference Include="../../src/W3Kit.Core/W3Kit.Core.csproj" /></ItemGroup>
 </Project>

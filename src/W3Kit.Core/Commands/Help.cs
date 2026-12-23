@@ -10,7 +10,7 @@ public static class Help
         ("edit", """
         Пачка операций: {"dry_run": false, "summary": "что сделано", "ops": [{"op": "...", ...}]}. Выполняется вся или никак.
         После правки сам проверяется скрипт и ссылки: если появилась ошибка, ничего не записывается.
-        Темы: objects, placement, terrain, triggers, settings, render. Откат: undo, redo, log.
+        Темы: objects, placement, terrain, triggers, assets, cinema, settings, render. Откат: undo, redo, log.
         """),
         ("objects", """
         object.create  kind, base, id?, set?     новый объект от основы игры или своего объекта. Без id код подберётся сам
@@ -66,13 +66,37 @@ public static class Help
             call TriggerAddAction(gg_trg_Wave, function Trig_Wave_Actions)
         endfunction
         """),
+        ("assets", """
+        asset.add      source, path?, replace?, size?     свой файл в карту. Без path ляжет в war3mapImported\<имя>
+        asset.remove   path
+        icon.add       source, name, passive?, replace?     картинка -> BTN<name>.blp 64x64 с рамкой и тусклая DISBTN<name>.blp. У пассивной PASBTN без рамки
+        source: полный путь или путь от папки проекта. path - путь внутри карты, на него ссылаются поля и скрипт.
+        Модели: mdx версии 800 (модели Reforged не подойдут). Текстуры модели добавь ровно по тем путям, что в ней записаны: недостающие назовёт предупреждение.
+        obj -> mdx: height? (высота в игре, пехотинец около 90) или scale?, up? (y | z), turn? (градусы; лицо модели должно смотреть по оси X). Текстуры берутся из mtl. Модель неподвижная: Stand и Death. Материал с team в имени - цвет игрока.
+        Картинки: png jpg bmp -> blp до 512 точек (size - другой предел), 256 цветов и прозрачность. blp (BLP1) и tga кладутся как есть.
+        Куда вписать: модель юнита umdl, масштаб usca, круг выбора ussc, иконка uico; предмет ifil и iico; способность aart и arar; декорация dfil; снаряд ua1m.
+        Проверить: render object <код>. Размер карты - в ответе build.
+        """),
+        ("cinema", """
+        sound.add      name, source? (wav или mp3) | path? (файл игры или карты), music?, loop?, is3d?, volume?=127, pitch?=1, replace?     глобальная gg_snd_<имя>
+        sound.remove   name
+        camera.add     name, at[x,y], distance?=1650, angle?=304, rotation?=90, z?=0, fov?=70, roll?=0, far?=5000     глобальная gg_cam_<имя>
+        camera.set / camera.remove     name
+        cinematic.add  name, shots[], start?=map | none, skip?=true (Esc), fade?=true, then?=функция после ролика, replace?     триггер gg_trg_<имя>
+        angle: 270 - прямо сверху, 304 - обычная игра, 345 - почти с земли. rotation: куда смотрит камера, 90 - на север. Кадр: render scene с camera.
+        shots: [{camera, move? (секунды перелёта к ней), to? (камера, к которой плавно едем весь кадр), unit?, speaker?, text?, owner?=0, sound?, time?, run? (функция в начале кадра)}]
+        time по умолчанию - длина голоса или времени чтения. unit - код юнита для портрета. Пример:
+        {"op":"cinematic.add","name":"Intro","then":"Start_Waves","shots":[{"camera":"far","to":"near","time":4},{"camera":"hero","unit":"Hpal","speaker":"Арден","text":"К оружию!","sound":"v1"}]}
+        Звук в скрипте: StartSound(gg_snd_x); в точке карты - is3d и моно файл, SetSoundPosition. Музыка: music true, тогда gg_snd_x - строка: ClearMapMusic() и PlayMusic(gg_snd_x).
+        Мир во время ролика не стоит: волны запускай из then.
+        """),
         ("settings", """
         map.set        name?, author?, description?, recommended?, loadingTitle?, loadingSubtitle?, loadingText?, melee?
         player.set     slot, name?, race? (selectable human orc undead nightelf), start?[x,y], controller? (user computer neutral rescuable)
         force.set      forces: [{name, players: [0, 1], allied?=true, vision?=true}]     все команды сразу, каждый игрок ровно в одной
         string.set     text, id?     строка карты; без id создаётся новая
         constant.set   key, value, section?, file? (misc - игровые константы, skin - интерфейс)
-        Новые игроки, камеры, звуки, константы доступности и импорт файлов командами пока не делаются.
+        Новых игроков в готовую карту и доступность технологий командами пока не добавить.
         """),
         ("render", """
         map      схема сверху с координатами, быстро: расстановка, рельеф, проходы. diff N - что изменилось после правки N, 0 - с импорта

@@ -63,6 +63,7 @@ public sealed partial class JassScript
         int i = _l.FindIndex(l => FunctionName(l) is not null); Insert(Math.Max(i, 0), $"globals\n    {line}\nendglobals\n");
     }
     public void RemoveGlobal(string name) { int i = Global(name); if (i >= 0) _l.RemoveAt(i); }
+    public bool Mentions(string text) => _l.Any(l => l.Contains(text, StringComparison.OrdinalIgnoreCase));
     public int Count(string word) { var r = new Regex($@"\b{Regex.Escape(word)}\b"); return _l.Sum(l => r.Count(l)); }
 
     // ---------- вызовы ----------
@@ -75,6 +76,8 @@ public sealed partial class JassScript
         if (start) { at = f.From + 1; for (int i = at; i < f.To; i++) if (Trim(_l[i]).StartsWith("local ")) at = i + 1; }
         Insert(at, "    " + line);
     }
+    /// <summary>Удаляет строки только внутри функции.</summary>
+    public int RemoveLines(string fn, string regex) { int n = 0; if (Function(fn) is { } f) for (int i = f.To - 1; i > f.From; i--) if (Regex.IsMatch(_l[i], regex)) { _l.RemoveAt(i); n++; } return n; }
     public int RemoveLines(string regex) => _l.RemoveAll(l => Regex.IsMatch(l, regex));
     public int ReplaceAll(string regex, string to) { int n = 0; for (int i = 0; i < _l.Count; i++) if (Regex.IsMatch(_l[i], regex)) { _l[i] = Regex.Replace(_l[i], regex, _ => to); n++; } return n; }
     /// <summary>Замена с группами: $1 и так далее.</summary>

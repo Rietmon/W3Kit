@@ -22,6 +22,8 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
         ["terrain.raise"] = (e, a) => e.TerrainRaise(a), ["terrain.flatten"] = (e, a) => e.TerrainFlatten(a), ["terrain.smooth"] = (e, a) => e.TerrainSmooth(a), ["terrain.noise"] = (e, a) => e.TerrainNoise(a),
         ["terrain.cliff"] = (e, a) => e.TerrainCliff(a), ["terrain.ramp"] = (e, a) => e.TerrainRamp(a), ["terrain.water"] = (e, a) => e.TerrainWater(a), ["terrain.tile"] = (e, a) => e.TerrainTile(a),
         ["doodad.scatter"] = (e, a) => e.DoodadScatter(a), ["doodad.clear"] = (e, a) => e.DoodadClear(a),
+        ["asset.add"] = (e, a) => e.AssetAdd(a), ["asset.remove"] = (e, a) => e.AssetRemove(a), ["icon.add"] = (e, a) => e.IconAdd(a),
+        ["sound.add"] = (e, a) => e.SoundAdd(a), ["sound.remove"] = (e, a) => e.SoundRemove(a), ["camera.add"] = (e, a) => e.CameraAdd(a), ["camera.set"] = (e, a) => e.CameraSet(a), ["camera.remove"] = (e, a) => e.CameraRemove(a), ["cinematic.add"] = (e, a) => e.CinematicAdd(a),
         ["map.set"] = (e, a) => e.MapSet(a), ["player.set"] = (e, a) => e.PlayerSet(a), ["force.set"] = (e, a) => e.ForceSet(a), ["string.set"] = (e, a) => e.StringSet(a), ["constant.set"] = (e, a) => e.ConstantSet(a),
     };
     public static IEnumerable<string> Names => Ops.Keys;
@@ -38,7 +40,7 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
             }
             catch (UserError e) { e.Op ??= i; throw; }
             catch (InvalidDataException e) { throw new UserError("BAD_VALUE", e.Message) { Op = i }; }
-        Derive(); if (_script is not null) st.SetText(scriptPath, _script.ToString());
+        Derive(); CheckModels(); if (_script is not null) st.SetText(scriptPath, _script.ToString());
     }
     void New(string kind, string id) { if (Created[kind] is not JsonArray a) Created[kind] = a = []; a.Add((JsonNode)id); }
     public static string[] Close(string s, IEnumerable<string> all)

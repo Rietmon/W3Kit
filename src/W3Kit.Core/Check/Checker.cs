@@ -20,9 +20,10 @@ public sealed class Checker(MapView map, GameData game, string pjass)
     void Bad(string rule, string where, string message) => _r.Add(new(rule, true, where, message));
     void Warn(string rule, string where, string message) => _r.Add(new(rule, false, where, message));
 
-    public List<Issue> Run(bool script = true)
+    /// <param name="deep">Разобрать и импортированные модели: при правке их проверяет сама правка.</param>
+    public List<Issue> Run(bool script = true, bool deep = false)
     {
-        var t = Terrain(); Objects(); Placed(t); Reach(t); Texts(); if (script) Script();
+        var t = Terrain(); Objects(); Placed(t); Reach(t); Media(deep); Texts(); if (script) Script();
         return _r.DistinctBy(i => i.Key).OrderBy(i => !i.Error).ToList();
     }
 
@@ -107,6 +108,28 @@ public sealed class Checker(MapView map, GameData game, string pjass)
                 }
             }
         }
+    }
+    /// <summary>Импорт, звуки и камеры: файлы на месте, скрипт их создаёт, у моделей есть текстуры.</summary>
+    void Media(bool deep)
+    {
+        var script = map.Script() is { } text ? new JassScript(text) : null;
+        foreach (var i in map.Json("imports.json")?["imports"]?.AsArray() ?? [])
+        {
+            var p = i!["path"]!.GetValue<string>(); var full = map.HasFile(p) ? p : @"war3mapImported\" + p; if (!map.HasFile(full)) { Warn("IMPORT", p, "в списке импорта есть, а файла в карте нет"); continue; }
+            if (!deep || !full.EndsWith(".mdx", StringComparison.OrdinalIgnoreCase) || map.Read(full) is not { } d) continue;
+            try { foreach (var m in ModelProblems(Mdx.Read(d), q => Exists(q, q.EndsWith("mdl", StringComparison.OrdinalIgnoreCase) || q.EndsWith("mdx", StringComparison.OrdinalIgnoreCase)))) Warn("MODEL", full, m); } catch (InvalidDataException e) { Warn("MODEL", full, e.Message); }
+        }
+        foreach (var s in map.Json("placed/sounds.json")?["sounds"]?.AsArray() ?? [])
+        {
+            string n = s!["name"]!.GetValue<string>(), p = s["path"]!.GetValue<string>(); if (p.Length > 0 && !map.HasFile(p) && !game.HasFile(p)) Warn("FILE", "sound " + n, $"нет файла {p}");
+            if (script is not null && script.Count(n) == 0) Warn("NOT_IN_SCRIPT", "sound " + n, "в скрипте не создаётся");
+        }
+        foreach (var c in map.Json("placed/cameras.json")?["cameras"]?.AsArray() ?? []) { var n = c!["name"]!.GetValue<string>(); if (script is not null && script.Count("gg_cam_" + Regex.Replace(n, "[^A-Za-z0-9_]", "_")) == 0) Warn("NOT_IN_SCRIPT", $"camera {n}", "в скрипте не создаётся"); }
+    }
+    public static IEnumerable<string> ModelProblems(Mdx m, Func<string, bool> exists)
+    {
+        if (m.Version != 800) yield return $"версия {m.Version}, игра 1.27b открывает только 800";
+        foreach (var t in m.Textures.Concat(m.Attached).Distinct(StringComparer.OrdinalIgnoreCase)) if (!exists(t)) yield return $"нет файла {t}, на который ссылается модель";
     }
     readonly Dictionary<string, bool> _files = [];
     bool Exists(string p, bool model)

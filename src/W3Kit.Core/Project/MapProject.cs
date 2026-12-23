@@ -141,6 +141,14 @@ public sealed class MapProject
         return BinJson.Encode(o, Codecs.TriggerText);
     }
 
+    Dictionary<string, string>? _raw;
+    /// <summary>Где в проекте лежит неразобранный файл карты. Новым место в assets.</summary>
+    public string AssetPath(string archive)
+    {
+        _raw ??= Meta["files"]!.AsArray().Where(f => f!["kind"]!.GetValue<string>() == "raw").GroupBy(f => f!["archive"]!.GetValue<string>(), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First()!["path"]!.GetValue<string>(), StringComparer.OrdinalIgnoreCase);
+        if (_raw.TryGetValue(archive, out var p)) return p; if (!MapFiles.Safe(archive)) return "assets/unsafe"; var rel = archive.Replace('\\', '/'); return File.Exists(At("raw/" + rel)) ? "raw/" + rel : "assets/" + rel;
+    }
+
     /// <summary>Файлы карты, которые отличаются от исходника. null = удалён.</summary>
     public Dictionary<string, byte[]?> Changes(Mpq source)
     {

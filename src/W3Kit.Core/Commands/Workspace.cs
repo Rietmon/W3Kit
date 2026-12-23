@@ -23,9 +23,8 @@ public sealed partial class Workspace(string gameDir, string projectDir, string 
         get
         {
             if (_mapGame is not null) return _mapGame;
-            var files = Project.Meta["files"]!.AsArray().Where(f => f!["kind"]!.GetValue<string>() == "raw").ToDictionary(f => f!["archive"]!.GetValue<string>(), f => f!["path"]!.GetValue<string>(), StringComparer.OrdinalIgnoreCase);
             var info = Project.Json("info.json"); bool roc = (info?["version"]?.GetValue<int>() ?? 25) < 25; int set = info?["gameDataSet"]?.GetValue<int>() ?? 0, flags = info?["flags"]?.GetValue<int>() ?? 0;
-            return _mapGame = new(NeedGame(), n => files.TryGetValue(n, out var p) && File.Exists(Project.At(p)) ? File.ReadAllBytes(Project.At(p)) : null, GameData.SetOf(roc, set == 2 || set is not 1 && (flags & 4) != 0));
+            return _mapGame = new(NeedGame(), n => Project.At(Project.AssetPath(n)) is var p && File.Exists(p) ? File.ReadAllBytes(p) : null, GameData.SetOf(roc, set == 2 || set is not 1 && (flags & 4) != 0));
         }
     }
 
@@ -70,7 +69,7 @@ public sealed partial class Workspace(string gameDir, string projectDir, string 
         var bad = NewIssues().Where(i => i.Error).ToList();
         if (bad.Count > 0 && !force) throw new UserError("CHECK_FAILED", "карта не собрана, правки внесли ошибки:\n" + List(bad), "w3kit check", "build --force");
         var (p, size, ch) = Project.Build(output);
-        if (size > 8 << 20) bad.Add(new("MAP_SIZE", false, "build", "карта больше 8 МБ: в сетевой игре 1.27b её не примет"));
+        if (size > 8 << 20) bad.Add(new("MAP_SIZE", false, "build", "карта больше 8 МБ: клиенты более старых версий, чем 1.27b, не примут её по сети"));
         return new() { ["issues"] = new JsonArray(bad.Select(i => (JsonNode)i.Json()).ToArray()), ["ok"] = true, ["path"] = p, ["bytes"] = size, ["changed"] = new JsonArray(ch.Select(c => (JsonNode)c).ToArray()), ["identical"] = ch.Length == 0 };
     }
 

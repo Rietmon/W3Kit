@@ -61,18 +61,26 @@ public static class Blp
     }
 
     /// <summary>BLP1 с палитрой до 256 цветов: rgb по 3 байта на точку, строки сверху вниз.</summary>
-    public static byte[] Write(byte[] rgb, int size)
+    public static byte[] Write(byte[] rgb, int size) => Write(Enumerable.Range(0, size * size).Select(i => rgb[i * 3] << 16 | rgb[i * 3 + 1] << 8 | rgb[i * 3 + 2]).ToArray(), size, size, false);
+    /// <summary>То же из точек argb любого размера, при alpha с прозрачностью 8 бит.</summary>
+    public static byte[] Write(int[] px, int width, int height, bool alpha)
     {
-        var px = new int[size * size]; for (int i = 0; i < px.Length; i++) px[i] = rgb[i * 3] << 16 | rgb[i * 3 + 1] << 8 | rgb[i * 3 + 2];
-        var pal = Palette(px); var near = new Dictionary<int, byte>(); int mips = (int)Math.Log2(size) + 1; var m = new MemoryStream(); using var w = new BinaryWriter(m);
-        byte Index(int c) { if (near.TryGetValue(c, out var b)) return b; int best = 0, bd = int.MaxValue; for (int i = 0; i < pal.Count; i++) { int r = (pal[i] >> 16) - (c >> 16), g = (pal[i] >> 8 & 255) - (c >> 8 & 255), l = (pal[i] & 255) - (c & 255), e = r * r * 3 + g * g * 4 + l * l * 2; if (e < bd) { bd = e; best = i; } } return near[c] = (byte)best; }
-        w.Write("BLP1"u8); w.Write(1); w.Write(0); w.Write(size); w.Write(size); w.Write(5); w.Write(1); int at = 156 + 1024;
-        for (int i = 0, s = size, o = at; i < 16; i++) { w.Write(i < mips ? o : 0); if (i < mips) { o += s * s; s = Math.Max(1, s / 2); } } for (int i = 0, s = size; i < 16; i++) { w.Write(i < mips ? s * s : 0); s = Math.Max(1, s / 2); }
+        const int Rgb = 0xFFFFFF; var pal = Palette(px.Select(p => p & Rgb).ToArray()); var near = new Dictionary<int, byte>(); int mips = (int)Math.Log2(Math.Max(width, height)) + 1, k = alpha ? 2 : 1; var m = new MemoryStream(); using var w = new BinaryWriter(m);
+        byte Index(int c) { c &= Rgb; if (near.TryGetValue(c, out var b)) return b; int best = 0, bd = int.MaxValue; for (int i = 0; i < pal.Count; i++) { int r = (pal[i] >> 16) - (c >> 16), g = (pal[i] >> 8 & 255) - (c >> 8 & 255), l = (pal[i] & 255) - (c & 255), e = r * r * 3 + g * g * 4 + l * l * 2; if (e < bd) { bd = e; best = i; } } return near[c] = (byte)best; }
+        w.Write("BLP1"u8); w.Write(1); w.Write(alpha ? 8 : 0); w.Write(width); w.Write(height); w.Write(alpha ? 4 : 5); w.Write(1); int at = 156 + 1024;
+        int Size(int i) => i < mips ? Math.Max(1, width >> i) * Math.Max(1, height >> i) * k : 0;
+        for (int i = 0; i < 16; i++) { w.Write(i < mips ? at : 0); at += Size(i); } for (int i = 0; i < 16; i++) w.Write(Size(i));
         for (int i = 0; i < 256; i++) w.Write(i < pal.Count ? pal[i] : 0);
-        for (int s = size; ; s /= 2)
+        for (int i = 0, a = width, b = height; i < mips; i++)
         {
-            foreach (var c in px) w.Write(Index(c)); if (s == 1) break; var half = new int[s * s / 4];
-            for (int y = 0; y < s / 2; y++) for (int x = 0; x < s / 2; x++) { int v = 0; for (int sh = 0; sh < 24; sh += 8) v |= ((px[y * 2 * s + x * 2] >> sh & 255) + (px[y * 2 * s + x * 2 + 1] >> sh & 255) + (px[(y * 2 + 1) * s + x * 2] >> sh & 255) + (px[(y * 2 + 1) * s + x * 2 + 1] >> sh & 255)) / 4 << sh; half[y * s / 2 + x] = v; } px = half;
+            foreach (var c in px) w.Write(Index(c)); if (alpha) foreach (var c in px) w.Write((byte)((uint)c >> 24)); if (i == mips - 1) break;
+            int a2 = Math.Max(1, a / 2), b2 = Math.Max(1, b / 2); var half = new int[a2 * b2];
+            for (int y = 0; y < b2; y++) for (int x = 0; x < a2; x++)
+            {
+                int x1 = Math.Min(x * 2 + 1, a - 1), y0 = Math.Min(y * 2, b - 1) * a, y1 = Math.Min(y * 2 + 1, b - 1) * a, x0 = Math.Min(x * 2, a - 1); int p = px[y0 + x0], q = px[y0 + x1], r = px[y1 + x0], t = px[y1 + x1], v = 0;
+                for (int sh = 0; sh < 32; sh += 8) v |= ((p >> sh & 255) + (q >> sh & 255) + (r >> sh & 255) + (t >> sh & 255)) / 4 << sh; half[y * a2 + x] = v;
+            }
+            px = half; a = a2; b = b2;
         }
         w.Flush(); return m.ToArray();
     }
