@@ -79,8 +79,7 @@ public static class Codecs
                 case 0: io.Hex(d, "randomAny", 4, "01000000"); break;
                 case 1: io.Int(d, "randomGroup"); io.Int(d, "randomColumn"); break;
                 case 2: io.List(d, "randomTable", r => { io.Code(r, "id"); io.Int(r, "chance"); }); break;
-                case -1: break;
-                case var r: throw new InvalidDataException($"неизвестный вид случайного юнита {r}");
+                default: break; // -1 или мусор, как 641 в (4)Roundabout: данных за ним нет
             }
             io.Int(d, "color", -1); io.Int(d, "waygate", -1); io.Int(d, "n");
         }, true);
@@ -147,7 +146,7 @@ public static class Codecs
             io.RawInt(s.Count); foreach (var (k, val) in s) Mod(io, k, val!, en, levels);
         }, true);
     };
-    static JsonNode Real(float f)
+    public static JsonNode Real(float f)
     {
         var n = BinJson.FloatNode(f); var s = n.ToJsonString();
         return s.IndexOfAny(['.', 'E', '"']) >= 0 ? n : JsonNode.Parse(s + ".0")!;

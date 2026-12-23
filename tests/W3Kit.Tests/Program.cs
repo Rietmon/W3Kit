@@ -1,18 +1,21 @@
 // Корпусная проверка кодеков: байты -> JSON-текст -> байты.
 // dotnet run -c Release --project tests/W3Kit.Tests -- [projects] <папка игры> [ещё карты...]
-// projects - весь путь через папку проекта вместо кодеков. projects:1/4 - только каждая четвёртая карта, начиная с первой.
+// projects - весь путь через папку проекта вместо кодеков. edits - пачка правок на каждой карте.
+// projects:1/4, edits:1/8 - только часть карт.
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json.Nodes;
 using W3Kit.Formats;
 Console.OutputEncoding = Encoding.UTF8;
-bool projects = args[0].StartsWith("projects"); int part = 0, parts = 1;
+bool edits = args[0].StartsWith("edits"), projects = edits || args[0].StartsWith("projects"); int part = 0, parts = 1;
 if (projects) { if (args[0].Split(':') is [_, var s]) { var q = s.Split('/'); part = int.Parse(q[0]) - 1; parts = int.Parse(q[1]); } args = args[1..]; }
 var game = args[0]; var clock = System.Diagnostics.Stopwatch.StartNew();
 var fn = TriggerFunctions.Parse(Encoding.UTF8.GetString(Mpq.Open(Path.Combine(game, "War3Patch.mpq")).Read(@"UI\TriggerData.txt")!));
 var res = new ConcurrentBag<(string Key, bool Stock, string Out, string Map)>();
 var maps = Directory.EnumerateFiles(Path.Combine(game, "Maps"), "*.w3?", SearchOption.AllDirectories).Concat(args.Skip(1)).ToList();
-if (projects) return W3Kit.Tests.ProjectTests.Run(game, maps.Where((_, i) => i % parts == part).ToList()) == 0 ? 0 : 1;
+if (projects) maps = maps.Where((_, i) => i % parts == part).ToList();
+if (edits) return W3Kit.Tests.EditTests.Run(game, Path.GetFullPath("tools/pjass/pjass.exe"), maps) == 0 ? 0 : 1;
+if (projects) return W3Kit.Tests.ProjectTests.Run(game, maps) == 0 ? 0 : 1;
 Parallel.ForEach(maps, new ParallelOptions { MaxDegreeOfParallelism = 6 }, f =>
 {
     var n = Path.GetFileName(f); bool stock = !f.Contains("Download") && !args.Skip(1).Contains(f);
@@ -29,9 +32,12 @@ Parallel.ForEach(maps, new ParallelOptions { MaxDegreeOfParallelism = 6 }, f =>
     T("war3map.wtg", d => { var (t, g) = Wtg.Decode(d, fn); if (g.Count > 0) Add("wtg: подобрано", "OK " + string.Join(",", g.Take(6))); return BinJson.Encode(BinJson.Parse(BinJson.Format(t)), Wtg.Format); });
     try
     {
-        var add = new byte[9000]; new Random(1).NextBytes(add); var b = Mpq.Open(a.Rebuild(new Dictionary<string, byte[]?> { ["w3kit\\t.bin"] = add, ["war3map.w3i"] = i!.Append((byte)7).ToArray(), ["war3map.shd"] = null }));
+        var names = W3Kit.Project.MapFiles.Names(a, []).Concat(W3Kit.Project.MapFiles.Service).ToList(); var add = new byte[9000]; new Random(1).NextBytes(add); var b = Mpq.Open(a.Rebuild(new Dictionary<string, byte[]?> { ["w3kit\\t.bin"] = add, ["war3map.w3i"] = i!.Append((byte)7).ToArray(), ["war3map.shd"] = null }, names));
         bool ok = b.Read("w3kit\\t.bin")!.AsSpan().SequenceEqual(add) && b.Read("war3map.w3i")!.Length == i!.Length + 1 && !b.Has("war3map.shd");
         foreach (var x in new[] { "war3map.w3e", "war3map.j", "scripts\\war3map.j", "war3map.doo", "war3mapMap.blp", "(listfile)" }) if (R(x) is { } p) ok &= b.Read(x)!.AsSpan().SequenceEqual(p);
+        var many = Enumerable.Range(0, 300).ToDictionary(k => $"w3kit\\many{k}.bin", k => (byte[]?)BitConverter.GetBytes(k)); var big = Mpq.Open(b.Rebuild(many, names.Append("w3kit\\t.bin").ToList()));
+        ok &= many.All(m => big.Read(m.Key)!.AsSpan().SequenceEqual(m.Value)) && !big.Has("war3map.shd") && !big.Has("w3kit\\none.bin") && big.Read("war3map.w3i")!.Length == i!.Length + 1;
+        foreach (var x in new[] { "war3map.w3e", "war3map.j", "scripts\\war3map.j", "war3map.doo", "(listfile)" }) if (R(x) is { } p) ok &= big.Read(x)!.AsSpan().SequenceEqual(p);
         Add("пересборка", ok ? "OK" : "потери");
     }
     catch (Exception e) { Add("пересборка", e.GetType().Name + ": " + e.Message); }

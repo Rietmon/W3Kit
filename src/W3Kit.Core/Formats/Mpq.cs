@@ -88,7 +88,9 @@ public sealed class Mpq : IDisposable
 
     public bool Has(string name) => Slot(name) >= 0;
 
-    int Slot(string name)
+    int Slot(string name) => Slot(name, _hash, _block, _hashSize);
+
+    static int Slot(string name, uint[] _hash, IReadOnlyList<uint> _block, uint _hashSize)
     {
         uint a = Hash(name, 1), b = Hash(name, 2); int n = _hash.Length / 4, found = -1;
         int i = (int)(Hash(name, 0) & (_hashSize - 1));
@@ -96,7 +98,7 @@ public sealed class Mpq : IDisposable
         {
             uint bi = _hash[i * 4 + 3];
             if (bi == Empty) break;
-            if (_hash[i * 4] != a || _hash[i * 4 + 1] != b || bi * 4L >= _block.Length || (_block[bi * 4 + 3] & Exists) == 0) continue;
+            if (_hash[i * 4] != a || _hash[i * 4 + 1] != b || bi * 4L >= _block.Count || (_block[(int)bi * 4 + 3] & Exists) == 0) continue;
             if ((_hash[i * 4 + 2] & 0xFFFF) == 0) return i;
             if (found < 0) found = i;
         }
@@ -106,11 +108,11 @@ public sealed class Mpq : IDisposable
     /// <summary>Записи архива, имена которых нам неизвестны.</summary>
     public int CountUnnamed(IEnumerable<string> known)
     {
-        var slots = known.Select(Slot).ToHashSet(); int c = 0;
+        var names = known.Select(n => (Hash(n, 1), Hash(n, 2))).ToHashSet(); int c = 0;
         for (int i = 0; i * 4 < _hash.Length; i++)
         {
             uint bi = _hash[i * 4 + 3];
-            if (bi < _block.Length / 4 && (_block[bi * 4 + 3] & Exists) != 0 && _block[bi * 4 + 2] > 0 && !slots.Contains(i)) c++;
+            if (bi < _block.Length / 4 && (_block[bi * 4 + 3] & Exists) != 0 && _block[bi * 4 + 2] > 0 && !names.Contains((_hash[i * 4], _hash[i * 4 + 1]))) c++;
         }
         return c;
     }
@@ -174,20 +176,24 @@ public sealed class Mpq : IDisposable
     /// Новый архив с заменёнными (байты), добавленными и удалёнными (null) файлами.
     /// Без изменений возвращает исходные байты.
     /// </summary>
-    public byte[] Rebuild(IReadOnlyDictionary<string, byte[]?> changes)
+    /// <param name="known">Известные имена файлов: нужны, если таблице имён придётся вырасти.</param>
+    public byte[] Rebuild(IReadOnlyDictionary<string, byte[]?> changes, IReadOnlyCollection<string> known)
     {
         var src = _d.Read(0, checked((int)_d.Length));
         if (changes.Count == 0) return src;
-        var hash = (uint[])_hash.Clone(); var block = _block.ToList();
+        var hash = (uint[])_hash.Clone(); var block = _block.ToList(); uint size = _hashSize;
+        int Free() => Enumerable.Range(0, hash.Length / 4).Count(i => hash[i * 4 + 3] >= Deleted); int need = changes.Count(c => c.Value is not null && Slot(c.Key) < 0);
+        if (hash.Length / 4 != size) { var full = new uint[size * 4]; Array.Fill(full, Empty); hash.CopyTo(full, 0); hash = full; }
+        while (need > Free()) { hash = Grow(hash, known); size *= 2; }
         var tail = new MemoryStream(); int n = hash.Length / 4;
         uint Rel() => checked((uint)(_d.Length + tail.Length - _start));
         foreach (var (name, data) in changes)
         {
-            int slot = Slot(name);
-            if (data is null) { if (slot >= 0) hash[slot * 4 + 3] = Deleted; continue; }
+            int slot = Slot(name, hash, block, size);
+            if (data is null) { for (; slot >= 0; slot = Slot(name, hash, block, size)) hash[slot * 4 + 3] = Deleted; continue; }
             if (slot < 0)
             {
-                int i = (int)(Hash(name, 0) & (_hashSize - 1)), k = 0;
+                int i = (int)(Hash(name, 0) & (size - 1)), k = 0;
                 while (k < n && hash[i * 4 + 3] < Deleted) { k++; i = (i + 1) % n; }
                 if (k == n) throw new InvalidDataException("в архиве нет места для нового файла: таблица имён заполнена");
                 slot = i; hash[i * 4] = Hash(name, 1); hash[i * 4 + 1] = Hash(name, 2); hash[i * 4 + 2] = 0;
@@ -208,6 +214,25 @@ public sealed class Mpq : IDisposable
         BinaryPrimitives.WriteUInt32LittleEndian(h[24..], (uint)n);
         BinaryPrimitives.WriteUInt32LittleEndian(h[28..], (uint)(block.Count / 4));
         return res;
+    }
+
+    /// <summary>
+    /// Вдвое большая таблица имён. Место записи зависит от имени. Файлы с известными именами раскладываются заново,
+    /// безымянные кладутся в обе половины. Свободные места помечаются удалёнными: на них поиск не останавливается.
+    /// </summary>
+    static uint[] Grow(uint[] t, IReadOnlyCollection<string> known)
+    {
+        if (t.Length / 4 >= 0x80000) throw new InvalidDataException("в архиве нет места для нового файла");
+        var r = new uint[t.Length * 2]; t.CopyTo(r, 0); t.CopyTo(r, t.Length);
+        var home = new Dictionary<(uint, uint), uint>(); foreach (var k in known) home[(Hash(k, 1), Hash(k, 2))] = Hash(k, 0);
+        var again = new List<(uint Home, uint[] Entry)>(); int n = r.Length / 4;
+        for (int i = 0; i < n; i++)
+        {
+            var e = r.AsSpan(i * 4, 4); if (e[3] == Empty) e[3] = Deleted; if (e[3] == Deleted || !home.TryGetValue((e[0], e[1]), out var h)) continue;
+            if (i < n / 2) again.Add((h, e.ToArray())); e[3] = Deleted;
+        }
+        foreach (var (h, e) in again) { int i = (int)(h & (uint)(n - 1)); while (r[i * 4 + 3] != Deleted) i = (i + 1) % n; e.CopyTo(r, i * 4); }
+        return r;
     }
 
     bool Pack(byte[] data, MemoryStream to)

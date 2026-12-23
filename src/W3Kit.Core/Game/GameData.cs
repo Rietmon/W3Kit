@@ -53,6 +53,7 @@ public sealed class GameData : IDisposable
         foreach (var a in _chain) if (a.Has(name)) return a.Read(name);
         return null;
     }
+    public bool HasFile(string name) => _over?.Invoke(name) is not null || _chain.Any(a => a.Has(name));
     public string Text(string name) => Read(name) is { } b ? Encoding.UTF8.GetString(b).TrimStart('\uFEFF') : "";
     public TriggerFunctions Triggers() => TriggerFunctions.Parse(Text(@"UI\TriggerData.txt"));
 

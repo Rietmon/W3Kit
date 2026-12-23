@@ -9,10 +9,10 @@ using W3Kit.Project;
 namespace W3Kit.Commands;
 
 /// <summary>Все действия инструмента. Ничего не печатает: возвращает JSON, оболочки CLI и MCP только показывают его.</summary>
-public sealed partial class Workspace(string gameDir, string projectDir) : IDisposable
+public sealed partial class Workspace(string gameDir, string projectDir, string pjass = "", GameData? shared = null) : IDisposable
 {
-    GameData? _game, _mapGame; MapProject? _project;
-    public void Dispose() { _game?.Dispose(); _mapGame?.Dispose(); }
+    readonly bool _own = shared is null; GameData? _game = shared, _mapGame; MapProject? _project;
+    public void Dispose() { if (_own) _game?.Dispose(); _mapGame?.Dispose(); }
 
     GameData Game => _game ??= new(NeedGame());
     string NeedGame() => gameDir != "" ? gameDir : throw new UserError("NO_GAME", "не указана папка игры", "--game <папка>", "переменная W3KIT_GAME", "файл w3kit.local.json: {\"game\": \"...\"}");
@@ -65,10 +65,13 @@ public sealed partial class Workspace(string gameDir, string projectDir) : IDisp
         r["notes"] = notes; return r;
     }
 
-    public JsonObject Build(string? output)
+    public JsonObject Build(string? output, bool force = false)
     {
+        var bad = NewIssues().Where(i => i.Error).ToList();
+        if (bad.Count > 0 && !force) throw new UserError("CHECK_FAILED", "карта не собрана, правки внесли ошибки:\n" + List(bad), "w3kit check", "build --force");
         var (p, size, ch) = Project.Build(output);
-        return new() { ["ok"] = true, ["path"] = p, ["bytes"] = size, ["changed"] = new JsonArray(ch.Select(c => (JsonNode)c).ToArray()), ["identical"] = ch.Length == 0 };
+        if (size > 8 << 20) bad.Add(new("MAP_SIZE", false, "build", "карта больше 8 МБ: в сетевой игре 1.27b её не примет"));
+        return new() { ["issues"] = new JsonArray(bad.Select(i => (JsonNode)i.Json()).ToArray()), ["ok"] = true, ["path"] = p, ["bytes"] = size, ["changed"] = new JsonArray(ch.Select(c => (JsonNode)c).ToArray()), ["identical"] = ch.Length == 0 };
     }
 
     // ---------- поиск по карте ----------
@@ -215,7 +218,7 @@ public sealed partial class Workspace(string gameDir, string projectDir) : IDisp
 
     // ---------- скрипт ----------
     sealed record Fn(string Name, int Line, int Lines, string Body); List<Fn>? _fns;
-    string? ScriptPath() => MapFiles.Script.Select(s => "script/" + s.Replace('\\', '_')).FirstOrDefault(p => File.Exists(Project.At(p)));
+    string? ScriptPath() => MapFiles.Script.Select(s => Project.Meta["files"]!.AsArray().FirstOrDefault(f => f!["archive"]!.GetValue<string>().Equals(s, StringComparison.OrdinalIgnoreCase))?["path"]!.GetValue<string>()).FirstOrDefault(p => p is not null && File.Exists(Project.At(p)));
     List<Fn> Functions()
     {
         if (_fns is not null) return _fns; _fns = []; if (ScriptPath() is not { } p) return _fns;
