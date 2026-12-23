@@ -75,7 +75,7 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
             if (k.Name == "unit" && char.IsUpper(id[0]) != char.IsUpper(b[0])) throw new UserError("BAD_ID", char.IsUpper(b[0]) ? "код героя начинается с заглавной буквы, иначе игра не считает его героем" : "код обычного юнита начинается со строчной буквы: с заглавной игра сочтёт его героем", FreeId(k, b));
         }
         var row = new JsonObject { ["base"] = b, ["id"] = id }; if (src?["mods"] is { } m) row["mods"] = m.DeepClone(); else row["set"] = src?["set"]?.DeepClone() ?? new JsonObject(); if (src?["end"] is { } en) row["end"] = en.DeepClone();
-        Table(k)["custom"]!.AsArray().Add((JsonNode)row); Set(k, id, row, a.Obj("set")); New(k.Name, id);
+        Table(k)["custom"]!.AsArray().Add((JsonNode)row); var set = a.Obj("set"); Set(k, id, row, set); Tips(k, id, row, from, set); New(k.Name, id);
     }
     string FreeId(Kind k, string b)
     {
@@ -83,7 +83,26 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
         for (int i = 0; i < 36 * 36 * 36; i++) { var id = $"{p}{d[i / 1296]}{d[i / 36 % 36]}{d[i % 36]}"; if (KindOfId(id) is null) return id; }
         throw new UserError("NO_ID", "свободные коды кончились");
     }
-    void ObjectSet(OpArgs a) { var (k, id) = Target(a); Set(k, id, Row(k, id), a.Obj("set") ?? throw new UserError("MISSING", "нужен параметр set")); }
+    void ObjectSet(OpArgs a) { var (k, id) = Target(a); var set = a.Obj("set") ?? throw new UserError("MISSING", "нужен параметр set"); var row = Row(k, id); Set(k, id, row, set); if (Custom(k, id) is not null) Tips(k, id, row, BaseOf(k, id), set); }
+    static readonly string[] TipFields = ["atp1", "aub1", "aret", "arut", "aut1", "auu1"];
+    /// <summary>
+    /// Игрок видит не имя способности, а подсказки. У новой способности они от основы: старое имя и числа основы.
+    /// Меняем в них имя и ссылки на числа, если агент не задал свои.
+    /// </summary>
+    void Tips(Kind k, string id, JsonObject row, string from, JsonObject? set)
+    {
+        if (k.Name != "ability" || set?["anam"] is not { } name) return; var b = BaseOf(k, id); string old = game.Name(k, b), now = name.ToString(); int levels = Level(k, row, b); bool renamed = false;
+        foreach (var code in TipFields)
+        {
+            if (set.Any(s => s.Key.Split('@')[0] == code) || game.FieldOf(k, code) is not { } f) continue;
+            for (int l = 1; l <= (f.Repeat > 0 ? levels : 1); l++)
+            {
+                var key = f.Repeat > 0 ? $"{code}@{l}" : code; if ((Find(row, key)?.ToString() ?? game.Value(k, b, f, l)) is not { Length: > 0 } s) continue;
+                var text = s.Replace($"<{b},", $"<{id},").Replace($"<{from},", $"<{id},"); if (old.Length > 2 && text.Contains(old)) { text = text.Replace(old, now); renamed = true; } if (text != s) Mod(row, key, f, JsonValue.Create(text));
+            }
+        }
+        if (!renamed && !set.Any(s => s.Key.StartsWith("atp1"))) Warnings.Add($"{id}: в игре название видно в подсказках, а в них осталось имя основы: задай atp1 и aret"); if (!set.ContainsKey("aart") && Find(row, "aart") is null) Warnings.Add($"{id}: иконка и описание действия как у {b} ({old}), игрок может не заметить разницы: задай aart, arar и aub1");
+    }
     JsonObject Row(Kind k, string id)
     {
         if (Custom(k, id) is { } c) return c; var ch = Table(k)["changed"]!.AsArray();

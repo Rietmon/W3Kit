@@ -20,6 +20,7 @@ public static class Help
         kind: unit item ability buff upgrade destructable doodad
         set: {"unam": "Страж", "uhpm": 650, "uabi": ["Adef", "A000"]}. Коды полей: data find <слово> kind=field.
         Поля с уровнями: одно значение на все уровни, список [6, 5, 4] или точечно "acdn@2": 5. Число уровней: alev.
+        У способности игрок видит подсказки и иконку, а не anam: задавай atp1 (название с клавишей), aub1 (описание), aret и arut (окно изучения), aart и arar (иконки).
         Герой: основа с заглавной буквы (Hpal, Obla, Udea, Edem). Имя класса unam, имена героя upro, геройские способности uhab.
         """),
         ("placement", """
