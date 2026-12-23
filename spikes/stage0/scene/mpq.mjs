@@ -1,0 +1,22 @@
+import fs from 'fs'; import zlib from 'zlib';
+const T=new Uint32Array(0x500);{let s=0x100001;for(let i=0;i<256;i++)for(let j=0,k=i;j<5;j++,k+=256){s=(s*125+3)%0x2AAAAB;const a=(s&0xFFFF)<<16;s=(s*125+3)%0x2AAAAB;T[k]=(a|(s&0xFFFF))>>>0;}}
+export function hash(str,t){let a=0x7FED7FED,b=0xEEEEEEEE;for(const ch of str.toUpperCase().replace(/\//g,'\\')){const c=ch.charCodeAt(0);a=(T[t*256+c]^(a+b))>>>0;b=(c+a+b+(b<<5)+3)>>>0;}return a;}
+function dec(buf,key){let s=0xEEEEEEEE;const n=buf.length>>2;for(let i=0;i<n;i++){s=(s+T[0x400+(key&0xFF)])>>>0;const v=(buf.readUInt32LE(i*4)^(key+s))>>>0;key=(((~key<<21)+0x11111111)|(key>>>11))>>>0;s=(v+s+(s<<5)+3)>>>0;buf.writeUInt32LE(v,i*4);}return buf;}
+// PKWARE explode (algorithm of zlib contrib/blast)
+const litlen=[11,124,8,7,28,7,188,13,76,4,10,8,12,10,12,10,8,23,8,9,7,6,7,8,7,6,55,8,23,24,12,11,7,9,11,12,6,7,22,5,7,24,6,11,9,6,7,22,7,11,38,7,9,8,25,11,8,11,9,12,8,12,5,38,5,38,5,11,7,5,6,21,6,10,53,8,7,24,10,27,44,253,253,253,252,252,252,13,12,45,12,45,12,61,12,45,44,173],lenlen=[2,35,36,53,38,23],distlen=[2,20,53,230,247,151,248],base=[3,2,4,5,6,7,8,9,10,12,16,24,40,72,136,264],extra=[0,0,0,0,0,0,0,0,1,2,3,4,5,6,7,8];
+function con(rep){const L=[];for(const r of rep){for(let i=0;i<(r>>4)+1;i++)L.push(r&15);}const count=new Array(14).fill(0);L.forEach(l=>count[l]++);const o=[0,0];for(let i=1;i<13;i++)o[i+1]=o[i]+count[i];const sym=[];L.forEach((l,i)=>{if(l)sym[o[l]++]=i;});return{count,sym};}
+const LC=con(litlen),NC=con(lenlen),DC=con(distlen);
+function explode(src,max){let p=0,bb=0,bc=0;const out=[];const bits=n=>{let v=bb;while(bc<n){if(p>=src.length)throw Error('eof');v|=src[p++]<<bc;bc+=8;}bb=v>>n;bc-=n;return v&((1<<n)-1);};
+ const sym=h=>{let code=0,first=0,idx=0;for(let len=1;len<14;len++){code|=bits(1)^1;const c=h.count[len];if(code<first+c)return h.sym[idx+code-first];idx+=c;first=(first+c)<<1;code<<=1;}throw Error('code');};
+ const lit=bits(8),dict=bits(8);if(lit>1||dict<4||dict>6)throw Error('hdr');
+ for(;;){if(bits(1)){let s=sym(NC);const len=base[s]+bits(extra[s]);if(len===519)break;s=len===2?2:dict;let d=sym(DC)<<s;d+=bits(s);d++;for(let i=0;i<len;i++)out.push(out[out.length-d]);}else out.push(lit?sym(LC):bits(8));if(out.length>=max)break;}return Buffer.from(out);}
+export class Mpq{constructor(path){this.fd=fs.openSync(path,'r');const size=fs.fstatSync(this.fd).size;this.o=-1;for(let o=0;o<Math.min(size,1<<20);o+=512){const h=this.r(o,32);if(h.length===32&&h.readUInt32LE(0)===0x1A51504D){this.o=o;this.h=h;break;}}if(this.o<0)throw Error('no mpq');const h=this.h;this.sec=512<<h.readUInt16LE(14);
+ const hn=h.readUInt32LE(24)&0xFFFFF,bn=h.readUInt32LE(28)&0xFFFFF;this.hn=hn;this.ht=dec(this.r(this.o+(h.readUInt32LE(16)|0),hn*16),hash('(hash table)',3));this.bt=dec(this.r(this.o+(h.readUInt32LE(20)|0),bn*16),hash('(block table)',3));}
+ r(o,n){const b=Buffer.alloc(n);const k=fs.readSync(this.fd,b,0,n,o);return b.subarray(0,k);}
+ close(){fs.closeSync(this.fd);}
+ find(name){const a=hash(name,1),b=hash(name,2),n=this.ht.length>>4;let i=hash(name,0)&(this.hn-1);for(let k=0;k<n;k++,i=(i+1)%n){const e=i*16,bi=this.ht.readUInt32LE(e+12);if(bi===0xFFFFFFFF)return null;if(this.ht.readUInt32LE(e)===a&&this.ht.readUInt32LE(e+4)===b&&bi*16<this.bt.length){const f=this.bt.readUInt32LE(bi*16+12);if(f&0x80000000)return bi;}}return null;}
+ read(name,max=Infinity){const bi=this.find(name);if(bi===null)return null;const q=i=>this.bt.readUInt32LE(bi*16+i);const off=q(0),cs=q(4),fsz=q(8),fl=q(12);let key=0;if(fl&0x10000){key=hash(name.split(/[\\/]/).pop(),3);if(fl&0x20000)key=((key+off)^fsz)>>>0;}
+  const at=this.o+off,comp=fl&0x300;const un=(b,want)=>{if(b.length>=want||!comp)return b;if(fl&0x100)return explode(b,want);const m=b[0];b=b.subarray(1);if(m===2)return zlib.inflateSync(b);if(m===8)return explode(b,want);throw Error('compression 0x'+m.toString(16));};
+  if(fl&0x1000000){let b=this.r(at,cs);if(key)dec(b,key);return un(b,fsz);}
+  const n=Math.ceil(fsz/this.sec);if(!n)return Buffer.alloc(0);let ot=null;if(comp){ot=this.r(at,(n+1)*4);if(key)dec(ot,(key-1)>>>0);}
+  const out=[];let got=0;for(let i=0;i<n&&got<max;i++){const want=Math.min(this.sec,fsz-i*this.sec);const s=ot?ot.readUInt32LE(i*4):i*this.sec,e=ot?ot.readUInt32LE(i*4+4):s+want;if(e<s||e-s>this.sec*2)throw Error('sector table');let b=this.r(at+s,e-s);if(key)dec(b,(key+i)>>>0);b=un(b,want);out.push(b);got+=b.length;}return Buffer.concat(out);}}
