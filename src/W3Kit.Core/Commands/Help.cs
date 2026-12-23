@@ -68,10 +68,11 @@ public static class Help
         """),
         ("settings", """
         map.set        name?, author?, description?, recommended?, loadingTitle?, loadingSubtitle?, loadingText?, melee?
-        player.set     slot, name?, race? (selectable human orc undead nightelf), start?[x,y]
+        player.set     slot, name?, race? (selectable human orc undead nightelf), start?[x,y], controller? (user computer neutral rescuable)
+        force.set      forces: [{name, players: [0, 1], allied?=true, vision?=true}]     все команды сразу, каждый игрок ровно в одной
         string.set     text, id?     строка карты; без id создаётся новая
         constant.set   key, value, section?, file? (misc - игровые константы, skin - интерфейс)
-        Новые игроки, силы, камеры, звуки, константы доступности и импорт файлов командами пока не делаются.
+        Новые игроки, камеры, звуки, константы доступности и импорт файлов командами пока не делаются.
         """),
         ("render", """
         map      схема сверху с координатами, быстро: расстановка, рельеф, проходы. diff N - что изменилось после правки N, 0 - с импорта

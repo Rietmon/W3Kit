@@ -30,6 +30,12 @@ static class NewTests
                         var g = Terrain.Read(File.ReadAllBytes(p.At("terrain/war3map.w3e"))); Check(g.Corners.Count(q => q.Ramp) == 12 && g.Corners.Where(q => q.Ramp).All(q => q.CliffType < g.Cliffs.Length), "узор рампы"); using (var data = new W3Kit.Game.GameData(game)) { var rel = new W3Kit.Render.Relief(g, data); Check(rel.Ramps == 2 && rel.Missing.Count == 0, $"рампа в рендере: боков {rel.Ramps}, нет моделей {string.Join(", ", rel.Missing)}"); } w.Undo(false);
                     }
                     step = "вода"; E("""[{"op":"terrain.water","path":[[-9000,-900],[9000,-900]],"width":700,"depth":"deep"}]""".Replace("9000", "2000")); Check(p.Json("info.json") is not null, "info");
+                    if (n > 1)
+                    {
+                        step = "команды"; string all = string.Join(",", Enumerable.Range(0, n - 1)); E($$"""[{"op":"player.set","slot":{{n - 1}},"controller":"computer"},{"op":"force.set","forces":[{"name":"Люди","players":[{{all}}]},{"name":"Враги","players":[{{n - 1}}]}]}]""");
+                        var j = File.ReadAllText(p.At("script/war3map.j")); Check(j.Contains($"SetPlayerController( Player({n - 1}), MAP_CONTROL_COMPUTER )") && j.Contains($"SetPlayerTeam( Player({n - 1}), 1 )") && j.Contains("call InitCustomTeams(  )") && !j.Contains("SetPlayerSlotAvailable"), "команды в скрипте");
+                        try { E("""[{"op":"force.set","forces":[{"name":"Одни","players":[0]}]}]"""); Check(false, "игрок без команды прошёл"); } catch (UserError) { }
+                    }
                     step = "способность"; E("""[{"op":"object.create","kind":"ability","base":"AHhb","id":"A000","set":{"anam":"Моя способность"}}]"""); var o = File.ReadAllText(p.At("objects/abilities.json")); Check(o.Contains("<A000,DataA1>") && !o.Contains("<AHhb,") && o.Contains("Моя способность, ["), "подсказки остались от основы");
                     step = "сборка"; var b = w.Build(null)["path"]!.GetValue<string>(); using var w2 = new Workspace(game, dir + "2", pjass); w2.Import(b, dir + "2"); Check(!w2.Check(true, 50, 0)["issues"]!.AsArray().Any(q => q!["severity"]!.ToString() == "error"), "ошибки после сборки");
                 }

@@ -26,7 +26,7 @@ public sealed class History : IDisposable
     string Entry(int rev) => Path.Combine(_dir, rev.ToString("D5"));
     string HeadFile => Path.Combine(_dir, "head");
     public int Head => File.Exists(HeadFile) ? int.Parse(File.ReadAllText(HeadFile)) : 0;
-    void SetHead(int r) { File.WriteAllText(HeadFile + ".tmp", r.ToString()); File.Move(HeadFile + ".tmp", HeadFile, true); }
+    void SetHead(int r) { File.WriteAllText(HeadFile + ".tmp", r.ToString()); W3Kit.Project.Disk.MoveFile(HeadFile + ".tmp", HeadFile); }
     IEnumerable<int> Revs => Directory.EnumerateDirectories(_dir).Select(d => int.Parse(Path.GetFileName(d))).Order();
     static string? Hash(string path) => File.Exists(path) ? Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path))) : null;
     JsonObject Meta(int rev) => BinJson.Parse(File.ReadAllText(Path.Combine(Entry(rev), "meta.json")));
@@ -44,7 +44,7 @@ public sealed class History : IDisposable
     void Restore(int rev, JsonNode f, string side)
     {
         var path = _p.At(S(f, "path")!); if (S(f, side) is null) { File.Delete(path); return; }
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.Copy(Path.Combine(Entry(rev), side + "-" + f["i"]), path + ".tmp", true); File.Move(path + ".tmp", path, true);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.Copy(Path.Combine(Entry(rev), side + "-" + f["i"]), path + ".tmp", true); W3Kit.Project.Disk.MoveFile(path + ".tmp", path);
     }
 
     public int Commit(Dictionary<string, byte[]?> files, string summary)

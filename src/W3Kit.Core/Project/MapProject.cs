@@ -126,7 +126,7 @@ public sealed class MapProject
             File.WriteAllText(Path.Combine(tmp, ".gitignore"), "build/\n.w3kit/\n"); File.WriteAllText(Path.Combine(tmp, ".gitattributes"), "* -text\n");
             File.WriteAllText(Path.Combine(tmp, Manifest), BinJson.Format(meta));
             if (Directory.Exists(dir)) Directory.Delete(dir);
-            Directory.Move(tmp, dir); return new(dir, meta);
+            Disk.MoveDirectory(tmp, dir); return new(dir, meta);
         }
         catch { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); throw; }
     }
@@ -213,7 +213,7 @@ public sealed class MapProject
         var data = src.Rebuild(write, Meta["files"]!.AsArray().Select(f => f!["archive"]!.GetValue<string>()).Concat(MapFiles.Service).ToList()); var back = Mpq.Open(data);
         foreach (var (n, b) in ch) if (b is null ? back.Has(n) : !b.AsSpan().SequenceEqual(back.Read(n))) throw new InvalidDataException($"проверка сборки: {n} записан неверно");
         foreach (var f in Meta["files"]!.AsArray()) { var n = f!["archive"]!.GetValue<string>(); if (!ch.ContainsKey(n) && Hash(back.Read(n)!) != f["sha256"]!.GetValue<string>()) throw new InvalidDataException($"проверка сборки: {n} повреждён"); }
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!); var tmp = path + ".tmp"; File.WriteAllBytes(tmp, data); File.Move(tmp, path, true);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!); var tmp = path + ".tmp"; File.WriteAllBytes(tmp, data); Disk.MoveFile(tmp, path);
         return (path, data.Length, ch.Select(c => (c.Value is null ? "-" : "*") + c.Key).Order().ToArray());
     }
 }

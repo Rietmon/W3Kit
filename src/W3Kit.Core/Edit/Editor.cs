@@ -22,7 +22,7 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
         ["terrain.raise"] = (e, a) => e.TerrainRaise(a), ["terrain.flatten"] = (e, a) => e.TerrainFlatten(a), ["terrain.smooth"] = (e, a) => e.TerrainSmooth(a), ["terrain.noise"] = (e, a) => e.TerrainNoise(a),
         ["terrain.cliff"] = (e, a) => e.TerrainCliff(a), ["terrain.ramp"] = (e, a) => e.TerrainRamp(a), ["terrain.water"] = (e, a) => e.TerrainWater(a), ["terrain.tile"] = (e, a) => e.TerrainTile(a),
         ["doodad.scatter"] = (e, a) => e.DoodadScatter(a), ["doodad.clear"] = (e, a) => e.DoodadClear(a),
-        ["map.set"] = (e, a) => e.MapSet(a), ["player.set"] = (e, a) => e.PlayerSet(a), ["string.set"] = (e, a) => e.StringSet(a), ["constant.set"] = (e, a) => e.ConstantSet(a),
+        ["map.set"] = (e, a) => e.MapSet(a), ["player.set"] = (e, a) => e.PlayerSet(a), ["force.set"] = (e, a) => e.ForceSet(a), ["string.set"] = (e, a) => e.StringSet(a), ["constant.set"] = (e, a) => e.ConstantSet(a),
     };
     public static IEnumerable<string> Names => Ops.Keys;
     public JsonObject Created { get; } = []; public List<string> Warnings { get; } = [];
@@ -413,11 +413,40 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
             if (Script.ReplaceGroups($@"(\bSetPlayerRacePreference\(\s*Player\(\s*{s}\s*\)\s*,\s*)\w+", "$1RACE_PREF_" + pref) == 0) Warnings.Add($"в скрипте нет настройки расы игрока {s}: изменены только данные карты");
             Script.ReplaceGroups($@"(\bSetPlayerRaceSelectable\(\s*Player\(\s*{s}\s*\)\s*,\s*)\w+", "$1" + (i == 0 ? "true" : "false"));
         }
+        if (a.Str("controller") is { } c)
+        {
+            int i = Array.IndexOf(Controllers, c); if (i < 0) throw new UserError("BAD_VALUE", $"controller: нет вида {c}", Controllers); p["type"] = i + 1; int hit = 0;
+            foreach (var fn in new[] { "SetPlayerController", "SetPlayerSlotAvailable" }) hit += Script.ReplaceGroups($@"(\b{fn}\(\s*Player\(\s*{s}\s*\)\s*,\s*)\w+", "$1MAP_CONTROL_" + c.ToUpperInvariant());
+            if (hit == 0) throw new UserError("NOT_IN_SCRIPT", $"в скрипте нет настройки управления игрока {s}");
+        }
         if (a.Nums("start", 2) is { } at)
         {
             float z = Height(at[0], at[1]); if (Script.ReplaceGroups($@"(\bDefineStartLocation\(\s*{s}\s*,)[^)]*\)", $"$1 {N(at[0])}, {N(at[1])} )") == 0) throw new UserError("NOT_IN_SCRIPT", $"в скрипте нет стартовой точки игрока {s}");
             p["x"] = at[0]; p["y"] = at[1]; if (Placed("units").FirstOrDefault(u => S(u!, "id") == "sloc" && (int)D(u!, "owner") == s) is { } l) { l["x"] = at[0]; l["y"] = at[1]; l["z"] = z; Fresh.Add(l); _icons = true; }
         }
+    }
+    static readonly string[] Controllers = ["user", "computer", "neutral", "rescuable"];
+    /// <summary>Команды целиком. Скрипт такой же, как у World Editor при своих командах: места и расы закреплены, союзы заданы в InitCustomTeams.</summary>
+    void ForceSet(OpArgs a)
+    {
+        var list = a.Node("forces") as JsonArray ?? throw new UserError("MISSING", "нужен параметр forces: [{name, players: [0, 1], allied?, vision?}]"); var slots = Info["players"]!.AsArray().Select(x => (int)D(x!, "slot")).ToList(); var seen = new HashSet<int>(); var forces = new JsonArray(); var s = new System.Text.StringBuilder("function InitCustomTeams takes nothing returns nothing\n");
+        if (list.Count == 0 || list.Count > 12) throw new UserError("BAD_VALUE", "forces: от 1 до 12 команд");
+        if (Script.Function("InitCustomTeams") is null || Script.Function("config") is null || !Script.Calls("config", "InitCustomPlayerSlots")) throw new UserError("NOT_IN_SCRIPT", "скрипт карты настраивает игроков не как World Editor: команды придётся менять в нём вручную");
+        for (int t = 0; t < list.Count; t++)
+        {
+            var f = new OpArgs(list[t] as JsonObject ?? throw new UserError("BAD_VALUE", "forces: каждая команда - объект")); var name = f.Need("name"); bool ally = f.Bool("allied") ?? true, see = f.Bool("vision") ?? ally;
+            var who = (f.Node("players") as JsonArray)?.Select(x => x is null ? null : OpArgs.ToNum(x)).ToList() ?? throw new UserError("MISSING", $"у команды {name} нет players"); f.Done(); int bits = 0;
+            foreach (var w in who) { if (w is not { } v || !slots.Contains((int)v) || v != (int)v) throw new UserError("NOT_FOUND", $"в карте нет игрока {w}", slots.Select(x => x.ToString()).ToArray()); if (!seen.Add((int)v)) throw new UserError("BAD_VALUE", $"игрок {v} указан дважды"); bits |= 1 << (int)v; }
+            // Свободные места World Editor приписывает первой команде.
+            if (t == 0) bits |= Enumerable.Range(0, 32).Where(i => !slots.Contains(i)).Aggregate(0, (b, i) => b | 1 << i);
+            var key = PutText("", name); forces.Add(new JsonObject { ["flags"] = (ally ? 1 : 0) | (see ? 8 : 0), ["players"] = bits, ["name"] = key }); s.Append($"\n    // Force: {key}\n"); foreach (int w in who.Select(x => (int)x!)) s.Append($"    call SetPlayerTeam( Player({w}), {t} )\n");
+            foreach (var (on, fn) in new[] { (ally, "Ally"), (see, "Vision") }) if (on) foreach (int x in who.Select(x => (int)x!)) foreach (int y in who.Select(x => (int)x!)) if (x != y) s.Append($"    call SetPlayerAllianceState{fn}BJ( Player({x}), Player({y}), true )\n");
+        }
+        if (slots.Except(seen).ToList() is { Count: > 0 } lost) throw new UserError("BAD_VALUE", "не в команде игроки: " + string.Join(", ", lost));
+        Info["forces"] = forces; Info["flags"] = (int)D(Info, "flags") | 0x60; Script.Replace(["InitCustomTeams"], s.Append("\nendfunction").ToString(), "main", "config");
+        Script.RemoveLines(@"^\s*call\s+(SetPlayerSlotAvailable|InitGenericPlayerSlots|ForcePlayerStartLocation)\s*\("); if (!Script.Calls("config", "InitCustomTeams")) Script.ReplaceGroups(@"^(\s*)call InitCustomPlayerSlots\(\s*\)(\r?\n?)$", "$1call InitCustomPlayerSlots(  )$2$1call InitCustomTeams(  )$2");
+        Script.ReplaceGroups(@"^(\s*)call SetPlayerStartLocation\(\s*Player\((\d+)\)\s*,\s*(\d+)\s*\)(\r?\n?)$", "$1call SetPlayerStartLocation( Player($2), $3 )$4$1call ForcePlayerStartLocation( Player($2), $3 )$4"); foreach (var p in Info["players"]!.AsArray()) p!["fixedStart"] = 1;
+        Script.ReplaceGroups(@"(\bSetTeams\(\s*)\d+", "${1}" + list.Count);
     }
     void StringSet(OpArgs a)
     {
