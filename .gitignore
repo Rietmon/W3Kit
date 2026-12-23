@@ -1,3 +1,5 @@
 bin/
 obj/
 node_modules/
+w3kit.local.json
+out/

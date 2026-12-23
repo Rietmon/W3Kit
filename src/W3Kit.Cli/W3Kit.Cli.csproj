@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>w3kit</AssemblyName><RootNamespace>W3Kit.Cli</RootNamespace></PropertyGroup>
+  <ItemGroup><ProjectReference Include="../W3Kit.Core/W3Kit.Core.csproj" /></ItemGroup>
+</Project>
