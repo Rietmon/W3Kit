@@ -37,7 +37,7 @@ node maps/survival/make.mjs
 ```
 
 ## pjass
-Скрипт проверяет `pjass.exe` [release-2026-10-13](https://github.com/lep/pjass/releases). Файл кладётся в `tools/pjass/` и в git не попадает. Версия сверяется по SHA-256 из [Pjass.cs](src/W3Kit.Core/Check/Pjass.cs). Без него `check` предупредит, что скрипт не проверен.
+Скрипт проверяет [pjass](https://github.com/lep/pjass) release-2026-10-13, он лежит в [tools/pjass](tools/pjass/) и ставить его не нужно. Лицензия BSD 2-Clause, текст рядом. Версия сверяется по SHA-256 из [Pjass.cs](src/W3Kit.Core/Check/Pjass.cs), своя сборка pjass не подойдёт.
 
 ## Подключение агента
 Сервер MCP: `w3kit mcp`. Пример `.mcp.json`:
