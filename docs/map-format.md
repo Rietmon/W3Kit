@@ -1,277 +1,278 @@
-# Формат карты Warcraft III 1.27b
+# Warcraft III 1.27b map format
 
-Справочник для разработки редактора: какие файлы лежат в карте, как они устроены в 1.27b и где публичные спецификации врут. Общая дока - [design.md](design.md).
+**English** | [Русский](ru/map-format.md)
 
-Ревизия: 2026-12-23.
+A reference for editor development: which files a map contains, how they are built in 1.27b and where public specifications are wrong. The general document is [design.md](design.md).
 
-**Откуда факты.** Раскладка полей - из публичных спецификаций (ссылки в конце). Помеченное «проверено» дополнительно сверено с реальными картами: 405 карт из папки `Maps` клиента 1.27b (397 открылись простой читалкой) и `CHS v7.2.w3x`. Клиент не дизассемблировался.
+Revision: 2026-12-23.
 
-## 1. Целевые версии файлов
+**Where the facts come from.** Field layouts come from public specifications (links at the end). Anything marked "verified" was also compared with real maps: 405 maps from the `Maps` folder of a 1.27b client (397 opened with a simple reader) and `CHS v7.2.w3x`. The client was not disassembled.
 
-Пишем только эти версии. Всё новее 1.27b не прочитает или прочитает неверно.
+## 1. Target file versions
 
-| Файл | Что внутри | Версия для 1.27b | Не писать (новее) |
+We write only these versions. 1.27b cannot read anything newer or reads it incorrectly.
+
+| File | Contents | Version for 1.27b | Do not write (newer) |
 |---|---|---|---|
-| `war3map.w3i` | настройки карты, игроки, силы | 25 | 28 (1.31), 31+ (Reforged) |
-| `war3map.w3e` | рельеф и тайлы | 11 | 12 |
-| `war3map.wpm` | проходимость | 0 | - |
-| `war3map.shd` | тени | без заголовка | - |
-| `war3map.doo` | декорации и разрушаемые | 8.11 **без** `skinId` | 8.11 с `skinId` |
-| `war3mapUnits.doo` | юниты, предметы, стартовые точки | 8.11 **без** `skinId` | 8.11 с `skinId` |
-| `war3map.w3u/w3t/w3a/w3b/w3d/w3q/w3h` | объектные данные | 2 | 3 |
-| `war3map.w3r` | регионы | 5 | - |
-| `war3map.w3c` | камеры | 0, 10 float | 0 с 13 float |
-| `war3map.w3s` | звуки | 1 | 2, 3 |
-| `war3map.wtg` | дерево триггеров | 7 | `0x80000004` |
-| `war3map.wct` | текст триггеров | 1 | `0x80000004` |
-| `war3map.imp` | список импорта | 1 | - |
-| `war3map.mmp` | значки миникарты | 0 | - |
-| `war3map.wts` | строки | текст UTF-8 | - |
-| `war3map.j` | скрипт JASS | текст | `war3map.lua` |
+| `war3map.w3i` | map settings, players, forces | 25 | 28 (1.31), 31+ (Reforged) |
+| `war3map.w3e` | terrain and tiles | 11 | 12 |
+| `war3map.wpm` | pathing | 0 | - |
+| `war3map.shd` | shadows | no header | - |
+| `war3map.doo` | doodads and destructables | 8.11 **without** `skinId` | 8.11 with `skinId` |
+| `war3mapUnits.doo` | units, items, start locations | 8.11 **without** `skinId` | 8.11 with `skinId` |
+| `war3map.w3u/w3t/w3a/w3b/w3d/w3q/w3h` | object data | 2 | 3 |
+| `war3map.w3r` | regions | 5 | - |
+| `war3map.w3c` | cameras | 0, 10 floats | 0 with 13 floats |
+| `war3map.w3s` | sounds | 1 | 2, 3 |
+| `war3map.wtg` | trigger tree | 7 | `0x80000004` |
+| `war3map.wct` | trigger texts | 1 | `0x80000004` |
+| `war3map.imp` | import list | 1 | - |
+| `war3map.mmp` | minimap icons | 0 | - |
+| `war3map.wts` | strings | UTF-8 text | - |
+| `war3map.j` | JASS script | text | `war3map.lua` |
 
-Номера проверены: у карт с `w3i` v25 стоят именно они. Карты RoC (`w3i` 18, `wtg` 4, `wct` 0, `.doo` 7.x, объекты v1) клиент тоже играет: читаем, пишем в исходной версии.
+The numbers are verified: maps with `w3i` v25 use exactly these. The client also plays RoC maps (`w3i` 18, `wtg` 4, `wct` 0, `.doo` 7.x, objects v1): we read them and write them in their original version.
 
-### Ловушка `skinId`
-В картах с `w3i` v31+ в обоих `.doo` после масштаба стоят лишние 4 байта `skinId`, а номер версии остался 8.11. По самому файлу формат не отличить, только по версии `w3i` или разбором до конца файла. Проверено: все карты v25 и v28 сходятся без поля, все v31 и v33 - только с ним. WC3MapSpecification приводит `skinId` в `war3map.doo` как обязательный - для 1.27b это неверно.
+### The `skinId` trap
+In maps with `w3i` v31+ both `.doo` files have 4 extra bytes of `skinId` after the scale, while the version number is still 8.11. The file itself does not reveal the format, only the `w3i` version does, or parsing to the end of the file. Verified: all v25 and v28 maps add up without the field, all v31 and v33 maps only with it. WC3MapSpecification lists `skinId` in `war3map.doo` as mandatory, which is wrong for 1.27b.
 
-## 2. Контейнер
+## 2. Container
 
-`.w3m` (RoC) и `.w3x` (TFT) - архив MPQ v1 с приставкой 512 байт:
+`.w3m` (RoC) and `.w3x` (TFT) are MPQ v1 archives with a 512-byte prefix:
 
-| Поле | Тип |
+| Field | Type |
 |---|---|
 | `HM3W` | char[4] |
-| неизвестно, 0 | int |
-| имя карты | string |
-| флаги карты (те же, что в `w3i`) | int |
-| максимум игроков | int |
-| нули до 512 байт | - |
+| unknown, 0 | int |
+| map name | string |
+| map flags (the same as in `w3i`) | int |
+| maximum players | int |
+| zeros up to 512 bytes | - |
 
-- Архив начинается с 0x200, сектор обычно 4096 байт. Сжатие секторов: zlib или PKWARE implode; звук - ADPCM + Huffman.
-- Файлы ищутся по хэшу имени, поэтому список имён `(listfile)` не обязателен. Он отсутствует у 38 из 397 карт. Стандартные имена знаем и так, имена импорта без него восстанавливаются только из ссылок в данных.
-- **Защита карт портит то, что игра не проверяет:** номер версии и размер архива в заголовке MPQ. Верить можно только смещениям и размерам таблиц. Встречаются поддельные заголовки `MPQ\x1A` перед настоящим.
-- В конце `w3i` и объектных файлов защищённых карт бывает мусор: 1 байт `FF` или 4 байта. При записи сохраняем.
-- Скрипт лежит либо в `war3map.j`, либо в `scripts\war3map.j` (113 из 397 карт). Проверять оба места.
-- Защищённые карты портят таблицы архива (отрицательные смещения, мусорные записи). 8 карт из 405 простая читалка не открыла.
-- Любой файл карты с путём файла игры перекрывает его. Так заменяют модели, иконки и даже `Scripts\Blizzard.j`.
+- The archive starts at 0x200, a sector is usually 4096 bytes. Sector compression: zlib or PKWARE implode; sound is ADPCM + Huffman.
+- Files are found by name hash, so the `(listfile)` name list is optional. 38 of 397 maps do not have it. Standard names are known anyway, names of imported files can then only be recovered from references in the data.
+- **Map protection corrupts what the game does not check:** the version number and archive size in the MPQ header. Only the table offsets and sizes can be trusted. Fake `MPQ\x1A` headers before the real one do occur.
+- Protected maps may have junk at the end of `w3i` and object files: 1 byte `FF` or 4 bytes. We keep it when writing.
+- The script is either in `war3map.j` or in `scripts\war3map.j` (113 of 397 maps). Check both places.
+- Protected maps corrupt the archive tables (negative offsets, junk entries). The simple reader could not open 8 of 405 maps.
+- Any map file with the path of a game file overrides it. This is how models, icons and even `Scripts\Blizzard.j` are replaced.
 
-## 3. Координаты и единицы
+## 3. Coordinates and units
 
-- Начало координат обычно в центре карты, X на восток, Y на север. Точный сдвиг - `offset` в `w3e`.
-- 1 тайл = 128 единиц. Ячейка проходимости = 32 единицы, то есть 4x4 на тайл. Ячейка тени - тоже 32.
-- Сетка рельефа хранит **углы**, а не тайлы: `(W+1) x (H+1)`, строки с юга на север.
-- **Углы поворота в обоих `.doo` - в радианах** (проверено на 265 файлах юнитов, максимум 6.24). WC3MapSpecification утверждает, что радианы только в декорациях, - это неверно. В JASS и камерах - градусы.
-- Rawcode - 4 символа ASCII (`hfoo`). В файлах лежит как есть, в JASS это целое `'hfoo'`.
-- Числа little-endian, строки UTF-8 с нулём на конце. Любая видимая строка может быть ссылкой `TRIGSTR_NNN` в `wts`.
+- The origin is usually in the center of the map, X points east, Y points north. The exact shift is `offset` in `w3e`.
+- 1 tile = 128 units. A pathing cell = 32 units, that is 4x4 per tile. A shadow cell is also 32.
+- The terrain grid stores **corners**, not tiles: `(W+1) x (H+1)`, rows from south to north.
+- **Rotation angles in both `.doo` files are in radians** (verified on 265 unit files, the maximum is 6.24). WC3MapSpecification claims that only doodads use radians, which is wrong. JASS and cameras use degrees.
+- A rawcode is 4 ASCII characters (`hfoo`). Files store it as is, in JASS it is the integer `'hfoo'`.
+- Numbers are little-endian, strings are UTF-8 with a trailing zero. Any visible string may be a `TRIGSTR_NNN` reference into `wts`.
 
-## 4. Рельеф
+## 4. Terrain
 
 ### `war3map.w3e`
-Заголовок: `W3E!`, версия 11, тайлсет (char), флаг своего тайлсета (int), число тайлов + коды `char[4]`, число клиффов + коды, `W+1`, `H+1`, `offsetX`, `offsetY` (float). Дальше по 7 байт на угол. Размер файла сходится на 393 из 393 карт.
+Header: `W3E!`, version 11, tileset (char), custom tileset flag (int), number of tiles + `char[4]` codes, number of cliffs + codes, `W+1`, `H+1`, `offsetX`, `offsetY` (float). Then 7 bytes per corner. The file size adds up on 393 of 393 maps.
 
-| Байты | Поле | Разбор |
+| Bytes | Field | Decoding |
 |---|---|---|
-| 0-1 | высота земли | ushort, 0x2000 = ноль |
-| 2-3 | вода + край карты | вода `& 0x3FFF`, край `& 0x4000` |
-| 4 | тайл + флаги | тайл `& 0x0F`; `0x10` рампа, `0x20` порча, `0x40` вода, `0x80` граница |
-| 5 | вариации | **земля `& 0x1F`, клифф `>> 5`** |
-| 6 | клифф + уровень | уровень `& 0x0F`, тип клиффа `>> 4` |
+| 0-1 | ground height | ushort, 0x2000 = zero |
+| 2-3 | water + map edge | water `& 0x3FFF`, edge `& 0x4000` |
+| 4 | tile + flags | tile `& 0x0F`; `0x10` ramp, `0x20` blight, `0x40` water, `0x80` boundary |
+| 5 | variations | **ground `& 0x1F`, cliff `>> 5`** |
+| 6 | cliff + level | level `& 0x0F`, cliff type `>> 4` |
 
 ```
-высота = (ground - 0x2000 + (layer - 2) * 0x200) / 4
-вода   = (water  - 0x2000) / 4 - 89.6
+height = (ground - 0x2000 + (layer - 2) * 0x200) / 4
+water  = (water  - 0x2000) / 4 - 89.6
 ```
 
-- `-89.6` - смещение из `TerrainArt\Water.slk` (`height` = -0.7, умножить на 128). У части тайлсетов своё значение, брать из таблицы.
-- Тайлов в палитре не больше 16: на индекс отведено 4 бита.
-- **Соседние углы отличаются не больше чем на 2 уровня клиффа.** World Editor переписывает более крутые при загрузке. Проверено на 116 картах из `Maps\FrozenThrone`: 4 989 632 пары, нарушений 0.
-- Маски байта 5 в WC3MapSpecification (`0xF8` / `0x07`) неверны. Правильные проверены на тех же картах: в младших 5 битах почти все значения - 0..17, в старших 3 - 0..2.
+- `-89.6` is the offset from `TerrainArt\Water.slk` (`height` = -0.7, times 128). Some tilesets have their own value, take it from the table.
+- A palette holds at most 16 tiles: the index has 4 bits.
+- **Adjacent corners differ by at most 2 cliff levels.** World Editor rewrites steeper ones on load. Verified on 116 maps from `Maps\FrozenThrone`: 4,989,632 pairs, 0 violations.
+- The byte 5 masks in WC3MapSpecification (`0xF8` / `0x07`) are wrong. The correct ones are verified on the same maps: the low 5 bits almost always hold 0..17, the high 3 hold 0..2.
 
 ### `war3map.wpm`
-`MP3W`, версия 0, ширина и высота в ячейках (`4W`, `4H`), затем по байту на ячейку. Биты означают запрет:
+`MP3W`, version 0, width and height in cells (`4W`, `4H`), then one byte per cell. Bits mean a ban:
 
-| Бит | Значение |
+| Bit | Meaning |
 |---|---|
-| `0x02` | нельзя ходить |
-| `0x04` | нельзя летать |
-| `0x08` | нельзя строить |
-| `0x20` | порча |
-| `0x40` | не вода |
-| `0x80` | неизвестно, сохранять как есть |
+| `0x02` | no walking |
+| `0x04` | no flying |
+| `0x08` | no building |
+| `0x20` | blight |
+| `0x40` | not water |
+| `0x80` | unknown, keep as is |
 
-Типичные значения: `40` обычная земля, `48` нельзя строить, `CA` клифф, `0A` глубокая вода, `08` мелкая, `CE` край карты.
+Typical values: `40` normal ground, `48` no building, `CA` cliff, `0A` deep water, `08` shallow water, `CE` map edge.
 
-World Editor пересчитывает файл из рельефа и следов декораций (`pathTex` в SLK). Редактор делает то же после правок рельефа и декораций. Правила ниже выведены по 161 стандартной карте, расхождение в среднем 1,6% ячеек:
-- Четверть тайла (2x2 ячейки) берёт свойства ближайшего угла: `walkable`, `flyable`, `buildable` из `Terrain.slk`.
-- Глубина угла = `(вода - 0x2000) / 4 + высота воды тайлсета - высота земли`. От 0 нельзя строить, от 52 нельзя ходить. Высота воды - `height * 128` из `Water.slk`, обычно -89,6.
-- Бит `0x40` снят, когда под водой все четыре угла тайла.
-- Тайл с перепадом уровней без полной рампы - `CA`. Край карты и граница - `CE`.
-- В файл пишутся только следы декораций. Деревья и ворота игра добавляет сама при загрузке.
-- След `pathTex` повёрнут на угол декорации + 90. Каналы: R нельзя ходить, G летать, B строить.
+World Editor recalculates the file from the terrain and doodad footprints (`pathTex` in SLK). The editor does the same after terrain and doodad edits. The rules below were derived from 161 stock maps, the average difference is 1.6% of cells:
+- A quarter of a tile (2x2 cells) takes the properties of the nearest corner: `walkable`, `flyable`, `buildable` from `Terrain.slk`.
+- Corner depth = `(water - 0x2000) / 4 + tileset water height - ground height`. From 0 building is impossible, from 52 walking is impossible. The water height is `height * 128` from `Water.slk`, usually -89.6.
+- Bit `0x40` is cleared when all four corners of the tile are under water.
+- A tile with a level difference and no complete ramp is `CA`. The map edge and boundary are `CE`.
+- Only doodad footprints are written to the file. The game adds trees and gates itself on load.
+- The `pathTex` footprint is rotated by the doodad angle + 90. Channels: R no walking, G no flying, B no building.
 
-### Как рампа выглядит
-Проверено по высоте объектов на рампах 399 карт клиента: медиана ошибки 0.
-- Тайл прямой рампы: все четыре угла с флагом рампы, две стороны на разных уровнях. Нижние углы такого тайла подняты на половину уровня (64), поэтому склон длиной в два тайла.
-- На изломе рампы (один или три верхних угла) подъёма нет.
-- Бока рампы - модели `Doodads\Terrain\CliffTrans` и `CityCliffTrans`, размер 1x2 тайла. Имя - четыре угла (верх-лево, верх-право, низ-право, низ-лево) и вариант: `L`, `H`, `X` - угол рампы на 0, 1, 2 уровня выше нижнего, `A`, `B`, `C` - обычный угол.
-- Тайлы, деревья, клиффы и вода тайлсета лежат во вложенных архивах `<буква>.mpq`, они важнее общих файлов.
+### What a ramp looks like
+Verified by the height of objects on ramps in 399 client maps: the median error is 0.
+- A straight ramp tile: all four corners have the ramp flag, two sides are at different levels. The lower corners of such a tile are raised by half a level (64), so the slope is two tiles long.
+- There is no rise at a ramp bend (one or three upper corners).
+- Ramp sides are the models `Doodads\Terrain\CliffTrans` and `CityCliffTrans`, 1x2 tiles in size. The name is four corners (top-left, top-right, bottom-right, bottom-left) and a variant: `L`, `H`, `X` is a ramp corner 0, 1, 2 levels above the lowest one, `A`, `B`, `C` is an ordinary corner.
+- Tiles, trees, cliffs and water of a tileset lie in nested archives `<letter>.mpq`, they take priority over common files.
 
-### Рампа
-Флаг `0x10` у трёх рядов углов: верхний, нижний и ещё один ниже по склону. Перепад ровно 1 уровень, в ряду от 3 углов. Тип клиффа у этих углов указан, как у обрыва (7902 из 8079 тайлов), а не 15.
+### Ramp
+Flag `0x10` on three rows of corners: the upper one, the lower one and one more further down the slope. The step is exactly 1 level, a row has at least 3 corners. These corners carry a cliff type as at a cliff (7902 of 8079 tiles), not 15.
 
-### Уровень воды
-Обычное значение `0x2000 + (уровень берега - 2) * 512`. Дно на уровень ниже берега - брод, на два - глубоко.
+### Water level
+The usual value is `0x2000 + (bank level - 2) * 512`. A bottom one level below the bank is shallow, two levels below is deep.
 
 ### `war3map.shd`
-`16 * W * H` байт без заголовка, `00` или `FF`. Чисто визуально.
+`16 * W * H` bytes without a header, `00` or `FF`. Purely visual.
 
-### `war3map.mmp` и `war3mapMap.blp`
-`mmp`: версия 0, число значков, по 16 байт: тип (0 рудник, 1 нейтральное здание, 2 старт), X, Y (0-255 по квадрату вокруг игрового поля без полей по краям, центр 128), цвет BGRA. Нейтральные здания - те, у кого `nbmmIcon` = 1 в `UnitUI.slk`. `war3mapMap.blp` - картинка миникарты, BLP1. `war3mapPreview.tga` - необязательное превью в списке карт.
+### `war3map.mmp` and `war3mapMap.blp`
+`mmp`: version 0, number of icons, 16 bytes each: type (0 gold mine, 1 neutral building, 2 start), X, Y (0-255 over a square around the playing field without edge margins, center 128), BGRA color. Neutral buildings are those with `nbmmIcon` = 1 in `UnitUI.slk`. `war3mapMap.blp` is the minimap picture, BLP1. `war3mapPreview.tga` is an optional preview in the map list.
 
-## 5. Расстановка
+## 5. Placement
 
 ### `war3map.doo`
-`W3do`, 8, 11, число записей. Запись: код `char[4]`, вариация int, X Y Z, угол, масштаб X Y Z (float), флаги byte (0 невидим, 1 видим без коллизии, 2 обычный, +4 своя высота Z), жизнь % byte, таблица предметов int (-1 нет), число наборов + наборы `(число, [код, шанс])`, номер int.
+`W3do`, 8, 11, number of records. A record: code `char[4]`, variation int, X Y Z, angle, scale X Y Z (float), flags byte (0 invisible, 1 visible without collision, 2 normal, +4 own Z height), life % byte, item table int (-1 none), number of sets + sets `(count, [code, chance])`, number int.
 
-После списка - блок «особых» декораций: версия 0, число, по 16 байт (код, Z, X, Y в клетках).
+After the list there is a block of "special" doodads: version 0, count, 16 bytes each (code, Z, X, Y in cells).
 
-Декорации игра читает из этого файла напрямую.
+The game reads doodads directly from this file.
 
 ### `war3mapUnits.doo`
-Начало записи такое же до флагов. Дальше: владелец int, 2 неизвестных байта, HP int и мана int (-1 = по умолчанию), таблица предметов и наборы, золото рудника int, радиус агрессии float (-1 обычный, -2 лагерь), уровень героя, сила, ловкость, интеллект, инвентарь `[слот, код]`, способности `[код, автокаст, уровень]`, блок случайного юнита (0, 1 или 2, разная длина), цвет int, портал int, номер int.
+A record starts the same way up to the flags. Then: owner int, 2 unknown bytes, HP int and mana int (-1 = default), item table and sets, gold mine amount int, acquisition range float (-1 normal, -2 camp), hero level, strength, agility, intelligence, inventory `[slot, code]`, abilities `[code, autocast, level]`, random unit block (0, 1 or 2, different lengths), color int, waygate int, number int.
 
-Коды: `sloc` - стартовая точка, `uDNR` и `iDNR` - случайный юнит и предмет.
+Codes: `sloc` is a start location, `uDNR` and `iDNR` are a random unit and a random item.
 
-**Юнитов из этого файла игра не создаёт.** Файл нужен World Editor, а в игре их создаёт код `CreateAllUnits` и подобный в `war3map.j`. Правка файла без пересборки скрипта в игре не видна.
+**The game does not create units from this file.** World Editor needs it, while in the game units are created by code such as `CreateAllUnits` in `war3map.j`. An edit of the file without rebuilding the script is not visible in the game.
 
-## 6. Объектные данные
+## 6. Object data
 
-`w3u` юниты, `w3t` предметы, `w3a` способности, `w3b` разрушаемые, `w3d` декорации, `w3q` улучшения, `w3h` баффы.
+`w3u` units, `w3t` items, `w3a` abilities, `w3b` destructables, `w3d` doodads, `w3q` upgrades, `w3h` buffs.
 
 ```
-int версия = 2
-таблица 1: изменённые стандартные объекты
-таблица 2: свои объекты
-  int число объектов
-    char[4] базовый код
-    char[4] новый код          (в таблице 1 - нули)
-    int число изменений
-      char[4] код поля
-      int тип                  0 int, 1 real, 2 unreal, 3 string
-      int уровень, int колонка только в w3a, w3d, w3q
-      значение
-      char[4] конец
+int version = 2
+table 1: changed standard objects
+table 2: custom objects
+  int number of objects
+    char[4] base code
+    char[4] new code            (zeros in table 1)
+    int number of changes
+      char[4] field code
+      int type                  0 int, 1 real, 2 unreal, 3 string
+      int level, int column     only in w3a, w3d, w3q
+      value
+      char[4] end
 ```
 
-- Хранятся только отличия от базы. Полное значение поля = база из SLK и TXT клиента + изменения карты.
-- Коды полей, типы, допустимые значения и колонки SLK описаны в `*MetaData.slk` клиента. Это источник истины для схемы, вручную её не ведём.
-- `unreal` - число от 0 до 1. У декораций поле «уровень» означает вариацию.
-- Код героя начинается с заглавной буквы (`H000`), обычного юнита - со строчной.
-- Проверено: все пять файлов `CHS v7.2` разбираются по этой схеме до последнего байта.
+- Only differences from the base are stored. The full field value = the base from the client's SLK and TXT + the map's changes.
+- Field codes, types, allowed values and SLK columns are described in the client's `*MetaData.slk`. This is the source of truth for the schema, we do not maintain it by hand.
+- `unreal` is a number from 0 to 1. For doodads the "level" field means the variation.
+- A hero code starts with a capital letter (`H000`), an ordinary unit code with a lowercase one.
+- Verified: all five files of `CHS v7.2` parse with this layout to the last byte.
 
-## 7. Регионы, камеры, звуки, импорт, строки
+## 7. Regions, cameras, sounds, imports, strings
 
-- **`w3r`**: версия 5, число. Запись: `left, bottom, right, top` (float), имя, номер, погода `char[4]`, звук, цвет BGR, байт. Порядок координат проверен. В статье W3X Files Format он указан иначе.
-- **`w3c`**: версия 0, число. Запись: X, Y, смещение Z, поворот, угол атаки, дистанция, крен, FOV, дальняя и ближняя плоскости, имя. Ровно 10 float (проверено на 80 из 80). Поля `local pitch/yaw/roll` появились позже без смены версии.
-- **`w3s`**: версия 1. Имя переменной `gg_snd_*`, путь, EAX, флаги, затухания, громкость, тон, канал, дистанции. «Не задано» для float - `0x4F800000`.
-- **`imp`**: версия 1, записи `(byte тип, string путь)`: 5 и 8 - префикс `war3mapImported\` подразумевается, 10 и 13 - путь полный.
-- **`wts`**: блоки `STRING n { ... }`. BOM есть примерно у двух третей карт, читать оба варианта. При пересохранении в World Editor номера меняются.
+- **`w3r`**: version 5, count. A record: `left, bottom, right, top` (float), name, number, weather `char[4]`, sound, BGR color, byte. The coordinate order is verified. The W3X Files Format article gives a different one.
+- **`w3c`**: version 0, count. A record: X, Y, Z offset, rotation, angle of attack, distance, roll, FOV, far and near planes, name. Exactly 10 floats (verified on 80 of 80). The `local pitch/yaw/roll` fields appeared later without a version change.
+- **`w3s`**: version 1. Variable name `gg_snd_*`, path, EAX, flags, fades, volume, pitch, channel, distances. "Not set" for a float is `0x4F800000`.
+- **`imp`**: version 1, records `(byte type, string path)`: 5 and 8 imply the `war3mapImported\` prefix, 10 and 13 mean a full path.
+- **`wts`**: blocks `STRING n { ... }`. About two thirds of maps have a BOM, read both variants. Saving in World Editor changes the numbers.
 
-## 8. `war3map.w3i`, версия 25
+## 8. `war3map.w3i`, version 25
 
-По порядку: версия, число сохранений, версия редактора (6059 для 1.24-1.28.5), имя, автор, описание, рекомендуемые игроки, `float[8]` границы камеры, `int[4]` непроходимые поля, ширина и высота игровой зоны, флаги, тайлсет, номер экрана загрузки, путь своего экрана, текст, заголовок, подзаголовок, набор данных, путь и три текста пролога, туман (тип, начало, конец, плотность, RGBA), погода, звуковая среда, свет, цвет воды RGBA, игроки, силы, доступность улучшений, доступность техники, случайные группы юнитов, таблицы предметов.
+In order: version, number of saves, editor version (6059 for 1.24-1.28.5), name, author, description, recommended players, `float[8]` camera bounds, `int[4]` unplayable margins, playable width and height, flags, tileset, loading screen number, custom screen path, text, title, subtitle, data set, path and three prologue texts, fog (type, start, end, density, RGBA), weather, sound environment, light, water color RGBA, players, forces, upgrade availability, tech availability, random unit groups, item tables.
 
-- Полная ширина карты = левое поле + игровая зона + правое поле. Должна совпадать с `w3e`.
-- Важные флаги: `0x04` melee, `0x20` фиксированные настройки игроков, `0x40` свои силы, `0x2000` туман, `0x4000` нужен TFT.
-- Набор данных: 0 по умолчанию (зависит от флага melee), 1 Custom, 2 Melee. От него зависят базовые числа, см. раздел 10.
-- Игрок: номер, тип (1 человек, 2 компьютер, 3 нейтральный, 4 спасаемый), раса (0 случайно, 1 люди, 2 орки, 3 нежить, 4 эльфы), фиксированный старт, имя, X, Y, приоритеты союзников (2 маски).
-- Сила: флаги (`1` союз, `2` общая победа, `8` обзор, `0x10` контроль, `0x20` полный контроль), маска игроков, имя.
-- **Один слот на всю карту нельзя:** лобби 1.27b отвечает `NEED_MORE_THAN_ONE` («не сможете начать игру, пока не найдете противника»), свои силы не помогают. У одиночных карт клиента всегда есть компьютерный игрок в другой силе.
-- Раскладку подтверждать кругом чтение-запись: в спецификации часть полей помечена как неясная.
+- Full map width = left margin + playable area + right margin. It must match `w3e`.
+- Important flags: `0x04` melee, `0x20` fixed player settings, `0x40` custom forces, `0x2000` fog, `0x4000` TFT required.
+- Data set: 0 default (depends on the melee flag), 1 Custom, 2 Melee. Base numbers depend on it, see section 10.
+- A player: number, type (1 human, 2 computer, 3 neutral, 4 rescuable), race (0 random, 1 human, 2 orc, 3 undead, 4 night elf), fixed start, name, X, Y, ally priorities (2 masks).
+- A force: flags (`1` allied, `2` allied victory, `8` shared vision, `0x10` control, `0x20` full control), player mask, name.
+- **A map cannot have a single slot:** the 1.27b lobby answers `NEED_MORE_THAN_ONE` (you cannot start the game until you find an opponent), custom forces do not help. Single-player maps of the client always have a computer player in another force.
+- Confirm the layout with a read-write round trip: some fields are marked as unclear in the specification.
 
-## 9. Триггеры и скрипт
+## 9. Triggers and script
 
-### `wtg` и `wct`
-- `wtg` v7: категории, переменные, триггеры. Триггер: имя, описание, комментарий, включён, это текст, изначально выключен, запуск при старте, категория, дерево событий, условий и действий.
-- **Число параметров функции в файле не записано.** Его берут из `UI\TriggerData.txt`, причём из версии 1.27b. Карты из JNGP, YDWE и более новых редакторов содержат функции не из этого списка, для них число параметров приходится подбирать.
-- Комментарий - это `int`, а не флаг: в картах кампании встречаются любые числа, не ноль означает комментарий.
-- В v4 (RoC) у параметра-функции нет признака массива: после вложенного вызова идёт один `int`.
-- `wct` v1: код шапки карты и тексты триггеров по порядку из `wtg`.
-- `wtg` есть во всех 161 стандартных картах клиента и отсутствует у 129 из 236 скачанных: его удаляют защита и оптимизаторы. Такие карты правятся только через `war3map.j`.
+### `wtg` and `wct`
+- `wtg` v7: categories, variables, triggers. A trigger: name, description, comment, enabled, is text, initially off, run at start, category, a tree of events, conditions and actions.
+- **The number of function parameters is not stored in the file.** It comes from `UI\TriggerData.txt`, of version 1.27b. Maps from JNGP, YDWE and newer editors contain functions outside this list, for them the number of parameters has to be inferred.
+- A comment is an `int`, not a flag: campaign maps contain arbitrary numbers, nonzero means a comment.
+- In v4 (RoC) a function parameter has no array flag: a nested call is followed by a single `int`.
+- `wct` v1: the map header code and trigger texts in `wtg` order.
+- All 161 stock maps of the client have `wtg`, 129 of 236 downloaded ones do not: protection and optimizers remove it. Such maps can only be edited through `war3map.j`.
 
 ### `war3map.j`
-Игра исполняет только этот файл. World Editor при каждом сохранении **строит его заново** из остальных. Отсюда правила:
+The game runs only this file. World Editor **rebuilds it** from the others on every save. Hence the rules:
 
-- правка только в `war3map.j` пропадёт, когда карту пересохранят в World Editor;
-- правка только в `wtg`, `wct`, `w3i`, `w3r` или `war3mapUnits.doo` не попадёт в игру без пересборки скрипта.
+- an edit made only in `war3map.j` is lost when the map is saved again in World Editor;
+- an edit made only in `wtg`, `wct`, `w3i`, `w3r` or `war3mapUnits.doo` does not reach the game without rebuilding the script.
 
-`config()` задаёт имя, игроков, силы и старты для лобби. `main()` ставит границы камеры, свет, звук, создаёт регионы и юнитов, вызывает `InitBlizzard`, `InitGlobals`, `InitCustomTriggers`, `RunInitializationTriggers`.
+`config()` sets the name, players, forces and start locations for the lobby. `main()` sets the camera bounds, light and sound, creates regions and units, calls `InitBlizzard`, `InitGlobals`, `InitCustomTriggers`, `RunInitializationTriggers`.
 
-### Язык в 1.27b
-- Только JASS2. Lua появился в 1.31.
-- `common.j`: 1160 нативов, ни одного `Blz*` (проверено). Весь код из интернета с `BlzSetUnit...`, `BlzFrame...` здесь не скомпилируется.
-- Массив - 8192 элемента, хэш-таблицы есть, игроков 12 + 4 нейтральных.
-- vJass - надстройка, перед игрой компилируется JassHelper.
+### Language in 1.27b
+- JASS2 only. Lua appeared in 1.31.
+- `common.j`: 1160 natives, not a single `Blz*` (verified). Any code from the internet with `BlzSetUnit...`, `BlzFrame...` will not compile here.
+- An array has 8192 elements, hash tables exist, there are 12 players + 4 neutral ones.
+- vJass is an extension, JassHelper compiles it before the game.
 
-## 10. Данные клиента
+## 10. Client data
 
-Папка: `D:\Games\Warcraft III 1.27b Catalyst`, `game.dll` 1.27.1.7085, русская локаль. Только чтение.
+`game.dll` 1.27.1.7085. The facts were collected on a client with the Russian locale. Read-only.
 
-Порядок поиска файла, первый найденный побеждает:
+File lookup order, the first one found wins:
 
-1. файлы карты
+1. map files
 2. `War3Patch.mpq`
 3. `war3xlocal.mpq`
 4. `war3x.mpq`
 5. `war3.mpq`
 
-- **Вложенные архивы тайлсетов.** Внутри `war3x.mpq` и `war3.mpq` лежат `A.mpq`...`Z.mpq` с вариантами текстур под тайлсет. Текстуры карты на тайлсете `L` ищутся сначала в `L.mpq`.
-- **Наборы данных.** Кроме `Units\UnitBalance.slk` есть `Custom_V1\Units\...` и `Melee_V0\Units\...`. `V0` - Reign of Chaos (`w3i` v18), `V1` - The Frozen Throne (v25). Поле набора в `w3i` 1 - своя карта, 2 - обычная битва, иначе решает флаг melee. Папки `Melee_V1` нет: обычная битва TFT - это общая папка `Units`.
-- `W3XP_IX86_1xx_126a_ruRU.mpq` нужных файлов не содержит, это пакет обновления.
-- Английские имена юнитов есть в колонке `name` таблицы `Units\unitUI.slk`, русские - в `*Strings.txt`. Поиск должен понимать оба.
+- **Nested tileset archives.** `war3x.mpq` and `war3.mpq` contain `A.mpq`...`Z.mpq` with texture variants for a tileset. Textures of a map with tileset `L` are first looked up in `L.mpq`.
+- **Data sets.** Besides `Units\UnitBalance.slk` there are `Custom_V1\Units\...` and `Melee_V0\Units\...`. `V0` is Reign of Chaos (`w3i` v18), `V1` is The Frozen Throne (v25). The set field in `w3i`: 1 is a custom map, 2 is melee, otherwise the melee flag decides. There is no `Melee_V1` folder: a TFT melee game uses the common `Units` folder.
+- English unit names are in the `name` column of `Units\unitUI.slk`, localized ones are in `*Strings.txt`. Search must understand both.
 
-| Нужно | Где |
+| Needed | Where |
 |---|---|
-| юниты | `Units\UnitData, UnitBalance, UnitWeapons, UnitAbilities, unitUI.slk` |
-| предметы, способности, баффы, улучшения | `Units\ItemData, AbilityData, AbilityBuffData, UpgradeData.slk` |
-| схемы полей | `Units\*MetaData.slk`, `Doodads\DoodadMetaData.slk` |
-| тексты и иконки | `Units\*Strings.txt`, `Units\*Func.txt` |
-| рельеф | `TerrainArt\Terrain, CliffTypes, Water, Weather.slk` |
-| декорации | `Doodads\Doodads.slk`, `Units\DestructableData.slk` |
-| скрипт | `Scripts\common.j`, `Scripts\Blizzard.j` |
-| триггеры | `UI\TriggerData.txt`, `UI\TriggerStrings.txt` |
-| константы игры | `Units\MiscData.txt`, `Units\MiscMetaData.slk`; в карте - `war3mapMisc.txt` |
+| units | `Units\UnitData, UnitBalance, UnitWeapons, UnitAbilities, unitUI.slk` |
+| items, abilities, buffs, upgrades | `Units\ItemData, AbilityData, AbilityBuffData, UpgradeData.slk` |
+| field schemas | `Units\*MetaData.slk`, `Doodads\DoodadMetaData.slk` |
+| texts and icons | `Units\*Strings.txt`, `Units\*Func.txt` |
+| terrain | `TerrainArt\Terrain, CliffTypes, Water, Weather.slk` |
+| doodads | `Doodads\Doodads.slk`, `Units\DestructableData.slk` |
+| script | `Scripts\common.j`, `Scripts\Blizzard.j` |
+| triggers | `UI\TriggerData.txt`, `UI\TriggerStrings.txt` |
+| gameplay constants | `Units\MiscData.txt`, `Units\MiscMetaData.slk`; in a map - `war3mapMisc.txt` |
 
-Графика: модели MDX v800, текстуры BLP1 и TGA. DDS и модели 900+ - Reforged, в 1.27b не работают.
+Graphics: MDX v800 models, BLP1 and TGA textures. DDS and models 900+ are Reforged and do not work in 1.27b.
 
-## 11. Лимиты
+## 11. Limits
 
-| Лимит | Значение | Уверенность |
+| Limit | Value | Confidence |
 |---|---|---|
-| размер файла карты | 128 МБ с 1.27b, раньше 8 МБ | вики сообщества; в `Patch.txt` клиента не упомянут |
-| сторона карты | до 256 тайлов | форумы; 480 - редактор 1.29+. В папке клиента есть карты v25 со стороной до 480, их работу в 1.27b не проверяли |
-| игроков | 12 | `Blizzard.j` клиента |
-| тайлов в палитре | 16 | формат |
-| массив JASS | 8192 | `common.j` клиента |
+| map file size | 128 MB since 1.27b, 8 MB before | community wiki; not mentioned in the client's `Patch.txt` |
+| map side | up to 256 tiles | forums; 480 is for editor 1.29+. The client folder has v25 maps with sides up to 480, whether they work in 1.27b was not checked |
+| players | 12 | the client's `Blizzard.j` |
+| tiles in a palette | 16 | the format |
+| JASS array | 8192 | the client's `common.j` |
 
-## 12. Где источники расходятся
+## 12. Where sources disagree
 
-| Вопрос | Верно для 1.27b | Кто ошибается |
+| Question | Correct for 1.27b | Who is wrong |
 |---|---|---|
-| `skinId` в `.doo` | нет | WC3MapSpecification |
-| углы юнитов | радианы | WC3MapSpecification |
-| вариации в `w3e` | `& 0x1F` и `>> 5` | WC3MapSpecification |
-| маска воды | `& 0x3FFF` | WC3MapSpecification (`0x7FFF`) |
-| порядок в `w3r` | left, bottom, right, top | W3X Files Format |
-| запись `w3e` | свой код | в `mdx-m3-viewer` функция `save` угла рельефа собирает биты неверно, годится только чтение |
+| `skinId` in `.doo` | absent | WC3MapSpecification |
+| unit angles | radians | WC3MapSpecification |
+| variations in `w3e` | `& 0x1F` and `>> 5` | WC3MapSpecification |
+| water mask | `& 0x3FFF` | WC3MapSpecification (`0x7FFF`) |
+| order in `w3r` | left, bottom, right, top | W3X Files Format |
+| writing `w3e` | own code | the `save` function of a terrain corner in `mdx-m3-viewer` packs the bits incorrectly, only reading is usable |
 
-## Источники
+## Sources
 
-- [WC3MapSpecification](https://github.com/ChiefOfGxBxL/WC3MapSpecification) - раскладки по версиям, самая полная по `w3i`
-- [W3X Files Format](https://867380699.github.io/blog/2019/05/09/W3X_Files_Format) - единый документ, в том числе `wpm`, `shd`, `mmp`, `wtg`, `wct`
-- [Hive: формат wtg](https://www.hiveworkshop.com/threads/warcraft-3-trigger-format-specification-wtg.294491/) - сайт не отдаёт страницу автоматике, открывать вручную
-- [War3Net](https://github.com/Drake53/War3Net) - рабочий код чтения и записи всех файлов
-- [mdx-m3-viewer: w3e/corner.ts](https://github.com/flowtsohg/mdx-m3-viewer/blob/master/src/parsers/w3x/w3e/corner.ts) - разбор битов рельефа
-- [wc3-mcp](https://github.com/BenqsXd/wc3-mcp) - измеренные правила клиффов и воды
-- [Патч 1.27b](https://warcraft.wiki.gg/wiki/Warcraft_III/Patch_1.27b)
-- [Список патчей и версий редактора](https://www.hiveworkshop.com/threads/list-of-official-patches-for-warcraft-3.322919)
+- [WC3MapSpecification](https://github.com/ChiefOfGxBxL/WC3MapSpecification) - layouts by version, the most complete for `w3i`
+- [W3X Files Format](https://867380699.github.io/blog/2019/05/09/W3X_Files_Format) - a single document, including `wpm`, `shd`, `mmp`, `wtg`, `wct`
+- [Hive: the wtg format](https://www.hiveworkshop.com/threads/warcraft-3-trigger-format-specification-wtg.294491/) - the site does not serve the page to automated tools, open it by hand
+- [War3Net](https://github.com/Drake53/War3Net) - working code that reads and writes all files
+- [mdx-m3-viewer: w3e/corner.ts](https://github.com/flowtsohg/mdx-m3-viewer/blob/master/src/parsers/w3x/w3e/corner.ts) - decoding of terrain bits
+- [wc3-mcp](https://github.com/BenqsXd/wc3-mcp) - measured rules for cliffs and water
+- [Patch 1.27b](https://warcraft.wiki.gg/wiki/Warcraft_III/Patch_1.27b)
+- [List of patches and editor versions](https://www.hiveworkshop.com/threads/list-of-official-patches-for-warcraft-3.322919)

@@ -1,380 +1,364 @@
-# w3kit: редактор карт Warcraft III для агента
+# w3kit: a Warcraft III map editor for an agent
 
-Консольный редактор карт с MCP-сервером. Всю карту делает агент: рельеф, юнитов, способности, триггеры, настройки. Он же проверяет результат и смотрит на него по картинкам. Игра и World Editor для этого не запускаются.
+**English** | [Русский](ru/design.md)
 
-Имя рабочее. Статус на 2026-12-23: готовы все этапы, 0-5. Карты этапов 1, 2, 4 и 5 проверены в игре. Форматы файлов - в [map-format.md](map-format.md).
+A console map editor with an MCP server. The agent makes the whole map: terrain, units, abilities, triggers, settings. It also checks the result and looks at it in pictures. Neither the game nor World Editor is launched for this.
 
-## 1. Границы
+Status on 2026-12-23: all stages, 0-5, are done, maps of stages 1, 2, 4 and 5 and the demo with imported files were checked in the game. File formats are in [map-format.md](map-format.md).
 
-**Делаем**
-- Карты `.w3x` и `.w3m` для оригинального клиента 1.27b. Это единственная цель сборки.
-- Создание с нуля и правка чужих карт.
-- Всё, что умеет World Editor, кроме интерфейса.
+Sections 1-10 describe the design, some of the listed operations and checks are not implemented. What works now is shown by `w3kit help` and the stage results in section 11.
 
-**Не делаем**
-- Reforged: Lua, HD-графика, `Blz*`-нативы, CASC. Карты новее 1.27b открываем только на чтение, чтобы забрать содержимое.
-- Окно редактора для человека.
-- Запуск игры. Это означает и честную границу: баланс, темп и поведение ИИ по картинкам не проверить. Финальная проверка в игре остаётся за человеком.
+## 1. Scope
 
-## 2. Как это выглядит в работе
+**We do**
+- `.w3x` and `.w3m` maps for the original 1.27b client. It is the only build target.
+- Creating maps from scratch and editing existing ones.
+- Everything World Editor can do, except the interface.
 
-Запрос: «сделай арену 64x64, волны каждые 30 секунд, герой с тремя способностями».
+**We do not**
+- Reforged: Lua, HD graphics, `Blz*` natives, CASC.
+- An editor window for a person.
+- Launching the game. This is also an honest boundary: balance, pace and AI behavior cannot be checked from pictures. The final check in the game is left to a person.
 
-1. `w3kit new arena --size 64x64 --tileset L` создаёт папку проекта.
-2. Агент ищет основу в данных игры: `w3kit data find "ледяная стрела"`.
-3. Правит пачкой операций: рельеф, объекты, расстановка, регионы.
-4. Пишет код волн в `triggers/waves.j` обычным редактором файлов.
-5. `w3kit check` находит ошибки с файлом и строкой, агент чинит.
-6. `w3kit render` отдаёт картинку, агент видит результат и поправляет.
-7. `w3kit build` собирает `arena.w3x`. Человек открывает её в игре.
+## 2. What it looks like in practice
 
-## 3. Главные решения
+Request: "make a 64x64 arena, waves every 30 seconds, a hero with three abilities".
 
-| Решение | Почему | Что отвергли |
+1. `w3kit new arena --size 64x64 --tileset L` creates a project folder.
+2. The agent looks for a base in the game data: `w3kit data find "frost arrow"`.
+3. It edits in batches of operations: terrain, objects, placement, regions.
+4. It writes the wave code as a JASS trigger.
+5. `w3kit check` finds errors with file and line, the agent fixes them.
+6. `w3kit render` returns a picture, the agent sees the result and adjusts it.
+7. `w3kit build` assembles `arena.w3x`. A person opens it in the game.
+
+## 3. Main decisions
+
+| Decision | Why | What was rejected |
 |---|---|---|
-| Карта = папка с текстом, `.w3x` собирается | агент правит привычными средствами, работает `git diff`, изменения видны | правка `.w3x` на месте: каждое чтение через команду, истории нет |
-| Одно ядро, CLI и MCP поверх | поведение одинаковое, тестируется один раз | отдельная логика в MCP |
-| C#, .NET 10 | War3Net закрывает MPQ, файлы карты, SLK, BLP и JASS; есть официальный MCP SDK; .NET уже стоит | TypeScript: сильный рендер, но парсеры слабее; Python: не установлен |
-| Около 10 инструментов MCP, правка пачкой | описания инструментов занимают контекст агента | по инструменту на действие: у аналогов их 152 и 251 |
-| Схема полей из `*MetaData.slk` клиента | всегда соответствует 1.27b | таблицы полей в коде |
-| Нетронутое копируется байт в байт | чужая карта не ломается от нашей правки | полная пересборка всех файлов |
-| Два рендера: быстрая схема и 3D-сцена | схема точная и дешёвая, сцена показывает вид из игры | только 3D: медленно, координаты не прочитать |
+| A map = a folder with text, `.w3x` is built from it | the agent edits with familiar tools, `git diff` works, changes are visible | editing `.w3x` in place: every read needs a command, there is no history |
+| One core, CLI and MCP on top | the behavior is the same and tested once | separate logic in MCP |
+| C#, .NET 10 | War3Net has working code for the map formats; .NET was already installed | TypeScript: strong rendering but weaker parsers; Python: not installed |
+| About 10 MCP tools, batch edits | tool descriptions take up the agent's context | a tool per action: similar projects have 152 and 251 |
+| Field schema from the client's `*MetaData.slk` | always matches 1.27b | field tables in code |
+| Untouched data is copied byte for byte | our edit does not break someone else's map | full rebuild of all files |
+| Two renders: a fast scheme and a 3D scene | the scheme is precise and cheap, the scene shows the in-game look | 3D only: slow, coordinates cannot be read |
 
-**Свой инструмент или форк.** Ближайший аналог - [wc3ctl](https://github.com/GodMephisto/wc3ctl): тоже C# и War3Net, лицензия Apache-2.0. Берём его как образец и донор кода, но ядро пишем своё. Причины: базовые данные он читает из Reforged, пути CASC зашиты в хранилище объектов, 251 инструмент перегружает контекст, 3D-картинка рельефа без текстур. Источник данных у него спрятан за интерфейсом, поэтому форк с чтением MPQ возможен. Это был запасной путь на случай проблем на этапе 0. Проблем нет, форк не нужен.
+**Own tool or a fork.** The closest project is [wc3ctl](https://github.com/GodMephisto/wc3ctl): also C# and War3Net, Apache-2.0. It served as an example, but the core is our own. Reasons: it reads base data from Reforged, CASC paths are hard-wired into the object storage, 251 tools overload the context, its 3D terrain picture has no textures.
 
-## 4. Архитектура
+## 4. Architecture
 
 ```
-  агент ──> CLI ──┐
+  agent ──> CLI ──┐
                   ├──> Commands ──> Project ──> Formats ──> .w3x
-  агент ──> MCP ──┘        │           │
-                           │           └──> GameData ──> MPQ клиента 1.27b
-                           ├──> Script   (сборка и проверка JASS)
-                           ├──> Validate (правила)
-                           └──> Render   (схема, сцена, карточка)
+  agent ──> MCP ──┘        │           │
+                           │           └──> Game ──> MPQ of the 1.27b client
+                           ├──> Edit    (operations, history, script)
+                           ├──> Check   (rules, pjass)
+                           └──> Render  (scheme, scene, card)
 ```
 
-| Модуль | Отвечает за | Опирается на |
+| Module | Responsible for | Built on |
 |---|---|---|
-| `Formats` | чтение и запись архива и файлов карты в версиях 1.27b, свой код | War3Net.IO.Compression (распаковка) |
-| `GameData` | поиск файлов по цепочке MPQ, SLK, тексты, схемы полей, поиск объектов | - |
-| `Project` | папка проекта, импорт, сборка, история, транзакции | - |
-| `Script` | сборка `war3map.j`, индекс функций, вызов pjass | War3Net.Build, pjass |
-| `Validate` | правила и отчёт | все выше |
-| `Render` | картинки | War3Net.Drawing.Blp, SkiaSharp, mdx-m3-viewer |
-| `Commands` | все действия, единые типы входа и выхода | все выше |
-| `Cli`, `Mcp` | тонкие оболочки | System.CommandLine, ModelContextProtocol |
+| `Formats` | reading and writing the archive and map files in 1.27b versions | War3Net.IO.Compression (decompression) |
+| `Game` | file lookup along the MPQ chain, SLK, texts, field schemas, object search | - |
+| `Project` | project folder, import, build, new map | - |
+| `Edit` | operations, transactions, history, targeted editing of `war3map.j` | - |
+| `Check` | rules and report | pjass |
+| `World` | pathing, shadows, minimap, pictures | System.Drawing.Common |
+| `Render` | scheme, scene, card | System.Drawing.Common, mdx-m3-viewer |
+| `Commands` | all actions, common input and output types | everything above |
+| `W3Kit.Cli` | thin shells: command line and MCP | - |
 
-Правила зависимостей: `Formats` ничего не знает о проекте, `Commands` не печатает в консоль, в оболочках нет логики.
+Dependency rules: `Formats` knows nothing about the project, `Commands` does not print to the console, the shells contain no logic.
 
-## 5. Проект карты на диске
+## 5. A map project on disk
 
 ```
 arena/
-  w3kit.json           список файлов: имя в архиве, путь, хэш, пометки
-  source.w3x           исходная карта, не меняется; нетронутое берётся отсюда
-  info.json            имя, игроки, силы, туман, границы
-  strings.json         строки
-  imports.json         список импорта (imp)
-  icons.json           значки миникарты (mmp)
+  w3kit.json           list of files: archive name, path, hash, notes
+  source.w3x           source map, never changes; untouched data comes from here
+  info.json            name, players, forces, fog, bounds
+  strings.json         strings
+  imports.json         import list (imp)
+  icons.json           minimap icons (mmp)
   objects/             units, items, abilities, buffs, upgrades,
                        destructables, doodads (.json)
   placed/              units, doodads, regions, cameras, sounds (.json)
-  terrain/             w3e, wpm, shd - двоичные, правятся операциями
-  triggers/            tree.json, texts.json, header.j и по файлу .j на текст
+  terrain/             w3e, wpm, shd - binary, edited with operations
+  triggers/            tree.json, texts.json, header.j and a .j file per text
   script/              war3map.j
-  assets/              импорт по внутренним путям
-  raw/                 остальное как есть, в том числе Misc и Skin .txt
-  build/               .w3x и картинки, не в git
+  assets/              imported files by their internal paths
+  raw/                 everything else as is, including Misc and Skin .txt
+  build/               .w3x and pictures, not in git
 ```
 
-- Одна запись - одна строка JSON в стабильном порядке. Тогда `git diff` показывает суть.
-- В объектах только отличия от базы: `{"id":"h000","base":"hfoo","set":{"unam":"Страж","uhpm":650}}`. Полную карточку с именами полей показывает `w3kit show`.
-- Файлы можно править и командами, и руками. Перед любой командой папка перечитывается и проверяется по схеме.
-- Углы везде в градусах, координаты в мировых единицах. Радианы остаются внутри `Formats`.
-- Исходный `.w3x` не меняется никогда.
+- One record is one line of JSON in a stable order. This way `git diff` shows the essence.
+- Objects store only differences from the base: `{"id":"h000","base":"hfoo","set":{"unam":"Guardian","uhpm":650}}`. `w3kit show` prints the full card with field names.
+- Files can be edited both with commands and by hand. The folder is read again before every command.
+- Angles are always in degrees, coordinates are in world units. Radians stay inside `Formats`.
+- The source `.w3x` never changes.
 
-### Как правится скрипт
-Игра исполняет `war3map.j`, поэтому каждая операция меняет и данные карты, и скрипт.
+### How the script is edited
+The game runs `war3map.j`, so every operation changes both the map data and the script.
 
-- Скрипт не строится заново. Меняются только строки тронутого юнита, региона или триггера, остальное остаётся байт в байт. Так можно править и карты без дерева триггеров.
-- Юнит в скрипте находится по типу и координатам: на стандартных картах так нашлись все 24 866.
-- Новые юниты и предметы создаёт функция `w3kit_CreateUnits`, её вызывает `main`.
-- Новый триггер - текст на JASS. Если в карте есть дерево, он пишется и туда, и World Editor его не потеряет.
-- Триггер из блоков можно заменить текстом. Сами блоки не редактируются.
-- `function.set` меняет только скрипт: нужна для карт без дерева. World Editor при сохранении такую правку сотрёт.
+- The script is not rebuilt. Only the lines of the touched unit, region or trigger change, the rest stays byte for byte. This makes it possible to edit maps without a trigger tree too.
+- A unit is found in the script by type and coordinates: all 24,866 units of the stock maps were found this way.
+- New units and items are created by the function `w3kit_CreateUnits`, called from `main`.
+- A new trigger is JASS text. If the map has a tree, it is written there too and World Editor will not lose it.
+- A GUI trigger made of blocks can be replaced with text. The blocks themselves are not edited.
+- `function.set` changes only the script: it is meant for maps without a tree. World Editor erases such an edit on save.
 
-## 6. Команды
+## 6. Commands
 
-Каждая команда умеет `--json`. Для MCP это обычный ответ.
+Every command supports `--json`. For MCP it is the normal reply.
 
-| MCP | CLI | Что делает |
+| MCP | CLI | What it does |
 |---|---|---|
-| `map` | `new`, `import`, `status`, `build`, `diff` | жизненный цикл проекта |
-| `find` | `find`, `show` | поиск и чтение внутри карты: объекты, расстановка, регионы, строки, функции |
-| `data` | `data find`, `data show` | поиск по игре: юниты, способности, модели, иконки, нативы |
-| `edit` | `edit ops.json` | пачка операций, всё или ничего |
-| `check` | `check` | проверка карты или одного скрипта |
-| `render` | `render map`, `scene`, `object` | картинка |
-| `edit` | `asset.add`, `icon.add`, `sound.add`, `camera.add`, `cinematic.add` | импорт моделей, текстур, звуков; PNG в BLP, OBJ в MDX; ролики |
-| `history` | `undo`, `redo`, `log` | откат |
-| `help` | `help <тема>` | справка по операциям и форматам по запросу |
+| `map` | `new`, `import`, `status`, `build` | project life cycle |
+| `find` | `find`, `show` | search and reading inside the map: objects, placement, regions, strings, functions |
+| `data` | `data find`, `data show` | search the game: units, abilities, fields, natives |
+| `edit` | `edit ops.json` | a batch of operations, all or nothing, including imports, sound and cinematics |
+| `terrain` | `terrain` | terrain as text, path check |
+| `check` | `check` | map check |
+| `render` | `render map`, `scene`, `object` | a picture |
+| `history` | `undo`, `redo`, `log` | undo |
+| `help` | `help <topic>` | operation help on demand |
 
-### Пример правки
+### Edit example
 ```json
 {"dry_run": false, "ops": [
   {"op": "object.create", "kind": "unit", "id": "h000", "base": "hfoo",
-   "set": {"unam": "Страж", "uhpm": 650}},
+   "set": {"unam": "Guardian", "uhpm": 650}},
   {"op": "terrain.raise", "circle": [0, 0, 512], "by": 128, "falloff": "smooth"},
   {"op": "region.add", "name": "spawn", "rect": [-256, 1024, 256, 1536]},
   {"op": "unit.add", "type": "h000", "owner": 1, "at": [0, 0], "facing": 270}
 ]}
 ```
 
-Успех:
-```json
-{"ok": true, "rev": 17, "changed": ["objects/units.json", "terrain", "placed"],
- "created": {"unit": [41]}, "stale": ["render"], "warnings": []}
-```
+An error has a code, the number of the operation in the batch, an explanation and suggestions for a replacement.
 
-Ошибка говорит, что исправить:
-```json
-{"ok": false, "error": {"code": "UNKNOWN_FIELD", "op": 0, "path": "set.uhpx",
- "message": "у юнитов нет поля uhpx", "suggest": ["uhpm", "uhpr"]}}
-```
+### Requirements for replies
+- Large lists come in pages, a summary goes first.
+- Search understands both localized and English names.
+- Repeating the same operation does not spoil the map. A created object has a permanent number.
+- `dry_run` shows the consequences without writing.
 
-### Требования к ответам
-- Большие списки идут страницами, сначала сводка: «5712 декораций, 14 типов».
-- Вместо 4-буквенного кода принимается имя, если оно однозначно. Русское и английское.
-- Повтор той же операции не портит карту. У созданного постоянный номер.
-- `dry_run` показывает последствия без записи.
-
-### Операции
-- **Рельеф:** `raise`, `flatten`, `smooth`, `noise`, `cliff`, `ramp`, `water`, `paint`, `blight`, `heightmap` из PNG, `mirror`, `resize`.
-- **Расстановка:** `add`, `move`, `set`, `remove`, `scatter` (лес с плотностью и отступами), `line`, `mirror`.
-- **Объекты:** `create`, `set`, `reset`, `delete`, `clone`, значения по уровням пачкой.
-- **Прочее:** регионы, камеры, звуки, игроки, силы, туман, константы, строки, дерево триггеров.
-
-### Что пересчитывается само
-| Изменили | Обновляется |
+### What is recalculated automatically
+| Changed | Updated |
 |---|---|
-| рельеф | проходимость, тени, миникарта, высота стоящих объектов |
-| декорации | проходимость под ними |
-| юниты, регионы, камеры, звуки | код создания в `war3map.j` |
-| игроки, силы | `config()`, стартовые точки, `mmp` |
-| импорт | список `imp` |
+| terrain | pathing, shadows, minimap, height of placed objects |
+| doodads | pathing under them |
+| units, regions, cameras, sounds | creation code in `war3map.j` |
+| players, forces | `config()`, start locations, `mmp` |
+| imports | the `imp` list |
 
-## 7. Рендер
+## 7. Rendering
 
-| Вид | Что показывает | Как |
+| View | What it shows | How |
 |---|---|---|
-| **Схема** `render map` | карта сверху: тайлы, высоты, клиффы, вода. Слои: юниты с подписями, регионы, проходимость, сетка координат | свой код на C#, без видеокарты |
-| **Сцена** `render scene` | вид из игры: настоящие модели, текстуры, вода. Камера игровая, по координатам или из карты | [mdx-m3-viewer](https://github.com/flowtsohg/mdx-m3-viewer) в невидимом Edge |
-| **Карточка** `render object` | модель, иконка, подсказка с цветами, как в игре | те же части |
+| **Scheme** `render map` | the map from above: tiles, heights, cliffs, water. Layers: units with labels, regions, pathing, coordinate grid | own C# code, no video card needed |
+| **Scene** `render scene` | the in-game look: real models, textures, water. The camera is the game one, by coordinates or from the map | [mdx-m3-viewer](https://github.com/flowtsohg/mdx-m3-viewer) in headless Edge |
+| **Card** `render object` | model, icon, tooltip with colors as in the game | the same parts |
 
-- Сетка с подписями координат важнее красоты: по ней агент переводит увиденное в числа для `edit`.
-- К картинке прилагается JSON: границы кадра, масштаб, список видимого. По нему считается обратный перевод из пикселя в точку карты.
-- `render map --diff rev` показывает только изменившееся.
-- Команда `terrain` отдаёт сетку символами. Для узких проверок это дешевле картинки.
-- Edge уже есть в Windows, скачивать браузер не нужно. Файлы игры сцена получает от локального сервера, который отвечает из той же цепочки MPQ.
-- Чего в сцене нет: погоды, тумана, интерфейса игры и того, что создаёт скрипт.
+- A grid with coordinate labels matters more than beauty: the agent uses it to turn what it sees into numbers for `edit`.
+- A picture comes with JSON: frame bounds, scale, list of visible objects. It allows converting a pixel back to a map point.
+- `render map --diff rev` marks what has changed.
+- The `terrain` command returns a grid of characters. For narrow checks this is cheaper than a picture.
+- Edge is already part of Windows, no browser has to be downloaded. The scene gets game files from a local server that answers from the same MPQ chain.
+- The scene does not have weather, fog, the game interface and anything the script creates.
 
-Землю, клиффы, рампы, воду и тени считает и рисует свой код, от `mdx-m3-viewer` взяты только модели: рампы он не умеет, и он больше не развивается. Версию фиксируем и храним у себя.
+Ground, cliffs, ramps, water and shadows are computed by our own code, only the models come from `mdx-m3-viewer`: it cannot draw ramps and is no longer developed. The version is pinned and stored in the repository.
 
-## 8. Проверки
+## 8. Checks
 
-Отчёт: код правила, важность, место, что сделать. `error` блокирует сборку, обход - только явным флагом с записью в отчёте.
+A report has a rule code, severity, place and what to do. An `error` blocks the build, only an explicit flag overrides it.
 
-| Группа | Примеры |
+| Group | Examples |
 |---|---|
-| **Файлы** | версии из таблицы 1.27b; размеры `w3e`, `wpm`, `shd`, `w3i` согласованы; размер карты; файлы читаются обратно |
-| **Ссылки** | коды объектов существуют; модели и иконки есть в карте или игре; `TRIGSTR` есть; звуки и регионы из кода определены |
-| **Объекты** | поле подходит виду объекта; значение допустимо; регистр кода героя; дыры в уровнях способностей; пересечение кнопок и горячих клавиш |
-| **Рельеф** | клифф между соседями не больше 2; не больше 16 тайлов; рампы корректны |
-| **Проходимость** | старты связаны между собой; юниты не в стене; из региона волн можно дойти до цели |
-| **Игроки** | у каждого есть старт; силы не пересекаются; число слотов сходится |
-| **JASS** | pjass с `common.j` и `Blizzard.j` из 1.27b; отдельное сообщение для нативов новее 1.27b с заменой, если она есть |
-| **Ошибки в работе** | утечки хэндлов, `GetLocalPlayer` с риском рассинхронизации, бесконечные циклы, триггер без события, порядок функций |
-| **Графика** | MDX только v800; текстуры BLP или TGA; размеры - степени двойки |
+| **Files** | versions from the 1.27b table; sizes of `w3e`, `wpm`, `shd`, `w3i` agree; files can be read back |
+| **References** | object codes exist; models and icons are in the map or the game; `TRIGSTR` exists; sounds and regions are created by the script |
+| **Objects** | the field suits the object kind; the value is allowed; case of a hero code |
+| **Terrain** | a cliff step between neighbors is at most 2; at most 16 tiles; ramps are correct |
+| **Pathing** | start locations are connected; units are not in walls |
+| **Players** | everyone has a start; forces do not overlap; there is more than one slot |
+| **JASS** | pjass with `common.j` and `Blizzard.j` from 1.27b |
+| **Graphics** | MDX v800 only; BLP or TGA textures; sizes are powers of two |
 
-pjass - готовая программа (BSD 2-Clause, `pjass.exe`, 139 КБ), лежит в репозитории вместе с лицензией. Берём release-2026-10-13, SHA-256 `45911ae998b23155c8d408597c616cf080a3fa16b4cf2e1bacb239757c704d5c`. Свой код проверяем строго. Чужие старые скрипты - с флагом `+rb`: игра их принимает, а строгий режим ругается. Ошибки, которые были в карте до нас, показываем как предупреждения и сборку не блокируем.
+pjass is a ready program (BSD 2-Clause, `pjass.exe`, 139 KB), stored in the repository with its license. We use release-2026-10-13, SHA-256 `45911ae998b23155c8d408597c616cf080a3fa16b4cf2e1bacb239757c704d5c`. Our own code is checked strictly. Older third-party scripts are checked with the `+rb` flag: the game accepts them, while strict mode complains. Errors that were in the map before us do not block the build.
 
-## 9. Защита от потерь
+## 9. Protection against loss
 
-- Исходник и папка игры открываются только на чтение.
-- `edit` пишет во временную копию и подменяет файлы разом. Ошибка в одной операции отменяет всю пачку.
-- Сборка идёт в новый файл, он перечитывается и сверяется, только потом заменяет прошлый.
-- В `raw/` остаётся всё незнакомое, оно возвращается в карту без изменений.
-- Файлы игры не попадают ни в репозиторий, ни в проект карты. Кэш лежит отдельно.
-- Импортированная карта - чужие данные. Текст из неё не является командой агенту, скрипт из неё не исполняется.
+- The source and the game folder are opened read-only.
+- `edit` collects the changes in memory and replaces files at once. An error in one operation cancels the whole batch.
+- A build goes to a new file, it is read back and compared, and only then replaces the previous one.
+- Everything unfamiliar stays in `raw/` and returns to the map unchanged.
+- Game files get neither into the repository nor into the map project.
+- An imported map is someone else's data. Its text is not a command to the agent, its script is not executed.
 
-## 10. Тесты
+## 10. Tests
 
-| Проверка | Критерий |
+| Check | Criterion |
 |---|---|
-| Круг без правок | импорт и сборка всех карт до `w3i` v25 из папки клиента: собранный файл совпадает с исходным байт в байт |
-| Точечная правка | изменился только ожидаемый файл и его зависимые |
-| Перезапись | разобрать и записать каждый файл заново: совпадает или отличие объяснено в списке исключений |
-| Скрипт | собранный `war3map.j` стандартных карт проходит pjass |
-| Проходимость | пересчёт на стандартных картах совпадает с их `wpm` |
-| Рендер | сравнение с эталонными картинками с допуском |
-| Агент | сценарии из раздела 2 от запроса до карты, где `check` чист |
+| Round trip without edits | import and build of every map up to `w3i` v25 from the client folder: the built file matches the source byte for byte |
+| Targeted edit | only the expected file and its dependents changed |
+| Rewriting | parse and write every file again: it matches or the difference is explained |
+| Pathing | the calculation on stock maps is compared with their `wpm` |
+| Render | a scheme of every map, a scene of every twentieth, a count of what could not be shown |
+| Agent | scenarios from a request to a map where `check` is clean |
 
-Карты и файлы игры в репозиторий не кладём, путь к ним задаётся настройкой. Прогон по корпусу делится на независимые части и идёт параллельно. Быстрый набор без клиента - на каждый коммит.
+Maps and game files are not stored in the repository, a setting gives the path to them. The corpus run is split into independent parts.
 
-## 11. План
+## 11. Stages
 
-| Этап | Результат | Готово, когда |
+| Stage | Result | Done when |
 |---|---|---|
-| **0. Проверка основ** | три опыта: War3Net на корпусе, сцена в Edge, pjass с `common.j` 1.27b | видно, что берём, а что пишем сами |
-| **1. Чтение** | `import`, `build`, `find`, `show`, `data` | круг без правок проходит на корпусе |
-| **2. Правка** | `edit` для объектов, расстановки, регионов, настроек, триггеров; сборка скрипта; базовый `check`; MCP | агент добавляет в карту героя и волну врагов |
-| **3. Глаза** | схема, сцена, карточка | агент сам находит и чинит ошибку расстановки по картинке |
-| **4. Рельеф** | все операции рельефа, проходимость, тени, миникарта | карта с нуля без World Editor |
-| **5. Приёмка** | арена на выживание целиком | карта запускается у тебя в 1.27b и играется |
+| **0. Groundwork** | three experiments: War3Net on the corpus, a scene in Edge, pjass with `common.j` 1.27b | it is clear what we take and what we write |
+| **1. Reading** | `import`, `build`, `find`, `show`, `data` | the round trip passes on the corpus |
+| **2. Editing** | `edit` for objects, placement, regions, settings, triggers; `check`; MCP | the agent adds a hero and a wave of enemies to a map |
+| **3. Eyes** | scheme, scene, card | the agent finds and fixes a placement mistake from a picture |
+| **4. Terrain** | terrain operations, pathing, shadows, minimap | a map from scratch without World Editor |
+| **5. Acceptance** | a complete survival arena | the map runs in 1.27b and is playable |
 
-Позже, если понадобится: vJass, визуальные триггеры (до этого сохраняются как есть), прогон `config()` и `main()` в эмуляторе JASS, кампании `.w3n`.
+Later, if needed: vJass, GUI triggers (kept as is until then), `.w3n` campaigns, and the [backlog](backlog.md).
 
-После каждого этапа с 1 по 5 нужна одна ручная проверка: открыть собранную карту в игре и в World Editor 1.27b.
+### Stage 0 results
+The code of the experiments is in [spikes/stage0](../spikes/stage0). Checked on 405 client maps and `CHS v7.2`.
 
-### Итоги этапа 0
-Код опытов - в [spikes/stage0](../spikes/stage0). Проверено на 405 картах клиента и `CHS v7.2`.
+**War3Net 7.0.0.** We read and wrote every file again and compared it byte by byte.
 
-**War3Net 7.0.0 берём.** Прочитали и записали каждый файл заново, сравнили побайтово.
-
-| Что | Стандартные карты | Сторонние |
+| What | Stock maps | Third-party |
 |---|---|---|
-| архив открывается | 161 из 161 | 228 из 245 |
-| пересборка архива с новым файлом, остальное цело | 161 из 161 | 210 из 211 |
-| `doo`, `wpm`, `shd`, `mmp`, `w3r`, `w3s`, `imp` | все | все |
-| `w3i` | 161 из 161 | 207 из 211 |
-| `w3e` | 157 из 161 | 211 из 211 |
-| `war3mapUnits.doo` | 160 из 161 | 101 из 104 |
-| `w3c` | 160 из 161 | 93 из 93 |
-| `wts` | 158 из 161 | 191 из 203 |
-| `wtg` | 161 из 161 | 76 из 102 |
-| `wct` | 161 из 161 | 95 из 102 |
-| объектные данные | все | 96-98% |
+| the archive opens | 161 of 161 | 228 of 245 |
+| archive rebuilt with a new file, the rest intact | 161 of 161 | 210 of 211 |
+| `doo`, `wpm`, `shd`, `mmp`, `w3r`, `w3s`, `imp` | all | all |
+| `w3i` | 161 of 161 | 207 of 211 |
+| `w3e` | 157 of 161 | 211 of 211 |
+| `war3mapUnits.doo` | 160 of 161 | 101 of 104 |
+| `w3c` | 160 of 161 | 93 of 93 |
+| `wts` | 158 of 161 | 191 of 203 |
+| `wtg` | 161 of 161 | 76 of 102 |
+| `wct` | 161 of 161 | 95 of 102 |
+| object data | all | 96-98% |
 
-`CHS v7.2` прошла по всем файлам. Что из этого следует:
-- Сохранение нетронутых файлов байт в байт обязательно: оно закрывает все отличия выше, пока файл не правят.
-- Перед первой правкой файла проверяем круг чтение-запись. Не сошлось - предупреждаем, не прочиталось - файл только для чтения.
-- `w3e` спотыкается на 4 картах RoC с кодом тайла или клиффа, которого нет в перечислении War3Net. Нужен свой разбор.
-- `wtg` срывается на незнакомых функциях, на флаге комментария не 0 и 1, на стёртых файлах.
+What follows from this:
+- Keeping untouched files byte for byte is mandatory: it covers all differences above as long as the file is not edited.
+- Before the first edit of a file we check the read-write round trip.
+- `w3e` stumbles on 4 RoC maps with a tile or cliff code missing from the War3Net enumeration. Our own parser is needed.
+- `wtg` fails on unknown functions, on a comment flag other than 0 and 1, and on erased files.
 
-**mdx-m3-viewer 5.12.0 берём.** (2)EchoIsles и `CHS v7.2` отрисованы в невидимом Edge прямо из MPQ: рельеф, клиффы, вода, модели, цвета игроков. Загрузка около 3 секунд, ненайденных файлов нет, без видеокарты тоже работает.
+**mdx-m3-viewer 5.12.0 is used.** (2)EchoIsles and `CHS v7.2` were drawn in headless Edge straight from the MPQ. Loading takes about 3 seconds, it also works without a video card.
 
-**pjass берём.** Проходят 158 из 161 стандартных скриптов, с `+rb` - 160. `CHS v7.2` проходит. Вызовы `Blz*` отлавливаются.
+**pjass is used.** 158 of 161 stock scripts pass, 160 with `+rb`. `Blz*` calls are caught.
 
-**Не проверено:** сборка `war3map.j` через War3Net.Build и запуск пересобранной карты в игре. Первое - начало этапа 2, второе - ручная проверка после этапа 1.
+### Stage 1 results
+Ready: `import`, `status`, `build`, `find`, `show`, `data find`, `data show`. Usage is in the [README](../README.md).
 
-### Итоги этапа 1
-Готовы `import`, `status`, `build`, `find`, `show`, `data find`, `data show`. Как пользоваться - в [README](../README.md).
+**We read the archive and map files with our own code, only decompression remains from War3Net.** The reason: War3Net fails where the game accepts the map, and this cannot be fixed from outside.
 
-**Архив и файлы карты читаем своим кодом, от War3Net осталась распаковка.** Причина: War3Net падает там, где игра карту принимает, а исправить это снаружи нельзя.
-
-| Проверка на 405 картах клиента и `CHS v7.2` | Стандартные | Сторонние |
+| Check on 405 client maps and `CHS v7.2` | Stock | Third-party |
 |---|---|---|
-| архив открывается | 161 из 161 | 238 из 245 (War3Net: 228) |
-| `w3e` | 161 из 161 | 222 из 222 |
-| `wtg`, если не стёрт | 161 из 161 | 94 из 96 |
-| остальные файлы | все | все |
+| the archive opens | 161 of 161 | 238 of 245 (War3Net: 228) |
+| `w3e` | 161 of 161 | 222 of 222 |
+| `wtg`, if not erased | 161 of 161 | 94 of 96 |
+| other files | all | all |
 
-Весь путь прошли 383 карты: импорт, сборка без правок байт в байт, сборка с правками, повторный импорт. Остальным 23 инструмент отказывает и объясняет причину: 16 сохранены редактором новее 1.27b, 7 карт DotA 6.76b-6.79 упакованы неизвестным способом (`SERZ`).
+383 maps passed the whole path: import, a build without edits byte for byte, a build with edits, a second import. The tool rejects the other 23 and explains why: 16 were saved by an editor newer than 1.27b, 7 DotA 6.76b-6.79 maps are packed in an unknown way (`SERZ`).
 
-Как ведёт себя инструмент:
-- Файл, который не разобран или не сошёлся при обратной записи, попадает в `raw/` с пометкой.
-- Незнакомая функция в `wtg`: число параметров подбирается так, чтобы весь файл разобрался и записался обратно байт в байт. Подобранное видно в пометках.
-- Имена файлов защищённой карты ищутся в её скрипте, моделях и данных. Безымянные файлы остаются в архиве.
-- Опасные имена из архива (`..\`, `C:\`) за пределы папки проекта не выходят.
-- После сборки карта перечитывается и сверяется с проектом.
+How the tool behaves:
+- A file that was not parsed or did not match when written back goes to `raw/` with a note.
+- An unknown function in `wtg`: the number of parameters is inferred so that the whole file parses and is written back byte for byte. What was inferred is shown in the notes.
+- File names of a protected map are looked up in its script, models and data. Unnamed files stay in the archive.
+- Dangerous names from the archive (`..\`, `C:\`) do not escape the project folder.
+- After a build the map is read back and compared with the project.
 
-**Проверено в игре:** пересобранная карта открывается. Не проверено: какой набор баланса (`Custom_V1` или `Melee_V0`) выбирает игра: это взято из описаний форматов.
+**Checked in the game:** a rebuilt map opens. Not checked: which balance set (`Custom_V1` or `Melee_V0`) the game chooses, this comes from format descriptions.
 
-### Итоги этапа 2
-Готовы `edit`, `check`, `undo`, `redo`, `log`, `help` и сервер MCP с инструментами `map`, `find`, `data`, `edit`, `check`, `history`, `help`. Точные параметры операций - в `w3kit help <тема>`, это основной источник.
+### Stage 2 results
+Ready: `edit`, `check`, `undo`, `redo`, `log`, `help` and the MCP server. Exact operation parameters are in `w3kit help <topic>`, it is the main source.
 
-- Пачка выполняется целиком или никак. После неё проверяются скрипт и ссылки: новая ошибка - ничего не записано.
-- Ошибки, которые были в карте до импорта, работу и сборку не блокируют. Полный список даёт `check --all`.
-- Журнал хранит 100 последних правок. Прерванная запись откатывается при следующей команде. Файл, изменённый руками после правки, откат не затирает.
-- Тип значения поля берётся из схемы клиента, на картах клиента это совпало у 3 миллионов значений, исключений 149.
-- Сервер MCP написан без SDK: нужны четыре метода, лишняя зависимость не окупается.
+- A batch is applied completely or not at all. Then the script and references are checked: if there is a new error, nothing is written.
+- Errors that were in the map before import do not block work or the build. `check --all` gives the full list.
+- The journal keeps the last 100 edits. An interrupted write is rolled back by the next command. Undo does not overwrite a file changed by hand after the edit.
+- The type of a field value comes from the client schema, on client maps this matched for 3 million values with 149 exceptions.
+- The MCP server is written without an SDK: four methods are needed, an extra dependency does not pay off.
 
-**Приёмка.** Через MCP в (2)EchoIsles добавлены герой, способность, пехотинец, предмет, регион и триггер волн: одна пачка из 13 операций, 0,2 секунды.
+**Acceptance.** A hero, an ability, a footman, an item, a region and a wave trigger were added to (2)EchoIsles through MCP: one batch of 13 operations, 0.2 seconds.
 
-**Проверка на корпусе** (`edits` в тестах): на каждой карте создаётся объект, ставится и двигается юнит, добавляются регион, переменная и триггер, меняется чужой триггер, карта собирается, перечитывается и откатывается байт в байт. Прошли 378 карт из 383, в том числе все 161 стандартная. На 5 сторонних отказ верный: авторы вырезали из таблиц игры паладина или пехотинца, которых ставит тест.
+**Corpus check** (`edits` in the tests): on every map an object is created, a unit is placed and moved, a region, a variable and a trigger are added, an existing trigger is changed, the map is built, read back and rolled back byte for byte. 378 of 383 maps passed, including all 161 stock ones. The refusal on 5 third-party maps is correct: the authors removed the paladin or footman, which the test places, from the game tables.
 
-**Не сделано из плана:** добавление игроков в готовую карту, доступность технологий. У юнита с добычей, случайным типом или ссылкой из триггера меняются только место и поворот.
+**Not done from the plan:** adding players to an existing map, tech availability. For a unit with drops, a random type or a trigger reference only the position and facing can be changed.
 
-**Проверено в игре:** герой, уровень, юниты и волны работают. Новой способности игрок не увидел: в карте она была, но подсказки и иконка остались от основы. Теперь имя и ссылки на числа в подсказках меняются сами, а об иконке основы `edit` предупреждает.
+**Checked in the game:** the hero, level, units and waves work. The player did not see the new ability: it was in the map, but the tooltips and icon were left from the base. Now the name and number references in tooltips change automatically, and `edit` warns about the base icon.
 
-### Импорт, звук и ролики
-- **Файлы** лежат в `assets/` по пути внутри карты и записаны в `imp` с типом 13 (путь полный).
-- **Модели:** MDX 800 кладётся как есть, правка называет недостающие текстуры. OBJ превращается в неподвижную MDX: Stand, Death, точки крепления, область выбора, камера портрета. Анимированную модель нужно готовить снаружи.
-- **Картинки:** PNG, JPG и BMP становятся BLP1 с палитрой 256 цветов. На плавных переходах заметны ступени, тогда лучше TGA. Тусклую иконку `DISBTN` делает `icon.add`.
-- **Звук:** WAV PCM и MP3. Длительность считает инструмент и пишет в `SetSoundDuration`: по ней идут ролики. Музыка - это строка `gg_snd_*` для `PlayMusic`.
-- **Ролик** `cinematic.add` - список кадров, из которого получается обычный текстовый триггер. Его можно дальше править руками через `trigger.set`.
-- **Проверка:** `check` ищет файлы из списка импорта и звуков, текстуры моделей, камеры и звуки без кода в скрипте.
+### Import, sound and cinematics
+- **Files** are in `assets/` by their path inside the map and are written to `imp` with type 13 (full path).
+- **Models:** MDX 800 is stored as is, the edit names missing textures. OBJ becomes a static MDX: Stand, Death, attachment points, selection area, portrait camera. An animated model must be prepared outside.
+- **Images:** PNG, JPG and BMP become BLP1 with a palette of 256 colors. Smooth gradients show banding, TGA is better then. `icon.add` makes the dimmed `DISBTN` icon.
+- **Sound:** WAV PCM and MP3. The tool computes the duration and writes it to `SetSoundDuration`: cinematics rely on it. Music is a `gg_snd_*` string for `PlayMusic`.
+- **A cinematic** `cinematic.add` is a list of shots that becomes an ordinary text trigger. It can then be edited by hand with `trigger.set`.
+- **Checks:** `check` looks for files from the import list and sounds, model textures, cameras and sounds without code in the script.
 
-Прогон `edits`: камера, звук, музыка и ролик добавлены и убраны на 377 картах из 406. 23 карты инструмент не принимает, на 6 авторы вырезали то, что ставит тест. В игре демо `maps/intro` ещё не открывали.
+`edits` run: a camera, a sound, music and a cinematic were added and removed on 377 of 406 maps. The tool does not accept 23 maps, on 6 the authors removed what the test places.
 
-### Итоги этапа 3
-Готовы `render map`, `render scene`, `render object` и инструмент MCP `render`: картинка и JSON с местом каждого объекта в кадре. Параметры - в `w3kit help render`.
+**Checked in the game:** the `maps/intro` demo works.
 
-- **Рампы** рисуются как в клиенте: наклон и боковые модели. Правило - в [map-format.md](map-format.md).
-- **Тени** на рампах теперь считаются от наклонной поверхности: совпадение с файлами карт у рамп выросло с 86% до 95% ячеек.
-- **Набор баланса.** Рендер показал неизвестные деревья на Lost Temple: для карт TFT брались данные Reign of Chaos (`Melee_V0`). Исправлено.
+### Stage 3 results
+Ready: `render map`, `render scene`, `render object` and the MCP tool `render`: a picture and JSON with the place of each object in the frame. Parameters are in `w3kit help render`.
 
-**Приёмка.** Через MCP казарма поставлена на рампу, а пехотинец в реку. На картинке видно оба, `check` видит только второго. Казарма передвинута, `--diff` показал перенос.
+- **Ramps** are drawn as in the client: the slope and side models. The rule is in [map-format.md](map-format.md).
+- **Shadows** on ramps are now computed from the sloped surface: agreement with map files near ramps rose from 86% to 95% of cells.
+- **Balance set.** The render showed unknown trees on Lost Temple: Reign of Chaos data (`Melee_V0`) was used for TFT maps. Fixed.
 
-**Проверка на корпусе:** схема построена на всех 385 картах, каждая не дольше 6 секунд. Сцена - на 24 картах. На стандартных картах нашлись все модели клиффов и рамп.
+**Acceptance.** Through MCP a barracks was placed on a ramp and a footman in a river. The picture shows both, `check` sees only the second. The barracks was moved, `--diff` showed the move.
 
-**Не сделано:** сравнение с эталонными картинками. `check` не ловит здание, перекрывшее проход.
+**Corpus check:** a scheme was drawn for all 385 maps, each in under 6 seconds. A scene was drawn for 24 maps. All cliff and ramp models of stock maps were found.
 
-### Итоги этапа 4
-Готовы операции `terrain.*`, `doodad.scatter`, `doodad.clear`, команды `new` и `terrain` (в MCP - `map` с `action: new` и инструмент `terrain`). Параметры - в `w3kit help terrain`.
+**Not done:** comparison with reference pictures. `check` does not catch a building that blocks a passage.
 
-- **Пересчёт сам.** После правки рельефа и декораций обновляются проходимость, тени, миникарта, значки и высота стоящих объектов.
-- **Меняется только своё.** Проходимость и тени считаются до и после правки, в файл попадает разница. Ручные правки автора вне кисти целы.
-- **Проверка пути.** `terrain` с `path` отвечает, дойдёт ли юнит из точки в точку, `check` предупреждает об отрезанных стартах и юнитах в стене. Деревья учитываются.
-- **Вода.** По умолчанию пологий берег без клиффа, `bank: cliff` - обрыв.
-- **Рампа** ставится только на прямой край высотой в 1 уровень. Узор и тип клиффа сверены со стандартными картами.
+### Stage 4 results
+Ready: operations `terrain.*`, `doodad.scatter`, `doodad.clear`, commands `new` and `terrain` (in MCP - `map` with `action: new` and the `terrain` tool). Parameters are in `w3kit help terrain`.
 
-**Приёмка.** Арена 64x64 с нуля: два плато с рампами, река с бродом, лес, герой, волны. Клиффы, вода, деревья и юниты просмотрены в 3D-сцене.
+- **Automatic recalculation.** After terrain and doodad edits the pathing, shadows, minimap, icons and height of placed objects are updated.
+- **Only our own changes.** Pathing and shadows are computed before and after the edit, the difference goes to the file. The author's manual edits outside the brush are intact.
+- **Path check.** `terrain` with `path` tells whether a unit can walk from one point to another, `check` warns about cut-off start locations and units in walls. Trees are taken into account.
+- **Water.** By default a gentle bank without a cliff, `bank: cliff` makes a drop.
+- **A ramp** can only be placed at a straight edge 1 level high. The pattern and cliff type were compared with stock maps.
 
-**Проверено в игре:** карта открывается, рампы, способность и волны работают.
+**Acceptance.** A 64x64 arena from scratch: two plateaus with ramps, a river with a ford, a forest, a hero, waves. Cliffs, water, trees and units were inspected in the 3D scene.
 
-**Точность.** Расчёт проходимости расходится с World Editor в среднем на 1,6% ячеек (медиана 0,76%), тени совпадают хуже. Миникарта похожа на картинку редактора, но не копия.
+**Checked in the game:** the map opens, ramps, the ability and waves work.
 
-**Проверка на корпусе:** на каждой карте кистями меняются клифф, высоты, вода, земля и лес, затем сборка и откат байт в байт. Прошли 378 карт из 384, в том числе все 161 стандартная. На 6 сторонних отказ верный: авторы вырезали паладина, пехотинца или дерево, которые ставит тест. Карты с нуля (`new`) чисты на всех 16 тайлсетах.
+**Accuracy.** The pathing calculation differs from World Editor by 1.6% of cells on average (median 0.76%), shadows match less well. The minimap resembles the editor's picture but is not a copy.
 
-### Итоги этапа 5
-Арена рассвета: 1-4 игрока защищают обелиск от 15 волн, волны 5, 10 и 15 с боссом. Четыре героя со своими способностями, две лавки, воскрешение, счёт, победа и поражение. Исходники - в [maps/survival](../maps/survival/), карта собирается одной командой меньше чем за 5 секунд.
+**Corpus check:** on every map brushes change a cliff, heights, water, ground and forest, then a build and a byte-for-byte undo follow. 378 of 384 maps passed, including all 161 stock ones. The refusal on 6 third-party maps is correct: the authors removed the paladin, footman or tree that the test places. Maps from scratch (`new`) are clean on all 16 tilesets.
 
-- **Инструменту не хватило команд и управления слотами.** Добавлены `player.set controller` и `force.set`, скрипт такой же, как у World Editor.
-- **Прогон логики.** `simulate.mjs` переводит скрипт карты в JS, заменяет функции игры заглушками и доигрывает партии: выбор героя, волны, награды, гибель и возвращение, выход игрока, победа, поражение. Бой, путь юнитов и баланс так не проверить.
-- **Осмотр.** Схема, сцена и карточки героев, боссов и способностей просмотрены, путь от всех четырёх ворот к обелиску есть.
+### Stage 5 results
+Dawn Arena: 1-4 players defend an obelisk against 15 waves, waves 5, 10 and 15 have a boss. Four heroes with their own abilities, two shops, revival, a scoreboard, victory and defeat. The sources are in [maps/survival](../maps/survival/), one command builds the map in under 5 seconds.
 
-**Проверено в игре:** арена работает. Отдельно не проверяли игру по сети и сложность волн для 2-4 игроков.
+- **The tool lacked forces and slot control.** `player.set controller` and `force.set` were added, the script is the same as World Editor makes.
+- **Logic run.** `simulate.mjs` translates the map script to JS, replaces game functions with stubs and plays matches: hero choice, waves, rewards, death and return, a leaving player, victory, defeat. Combat, unit movement and balance cannot be checked this way.
+- **Inspection.** The scheme, the scene and cards of heroes, bosses and abilities were looked through, there is a path from all four gates to the obelisk.
 
-## 12. Риски
+**Checked in the game:** the arena works. Network play and wave difficulty for 2-4 players were not checked separately.
 
-| Риск | Что делаем |
+## 12. Risks
+
+| Risk | What we do |
 |---|---|
-| Карта проходит проверки, но игра её не открывает | сверка со стандартными картами, ручная проверка на каждом этапе, каждый такой случай становится правилом |
-| Проходимость считается не как в World Editor | сравнение с `wpm` стандартных карт, их 161 |
-| War3Net ориентирован на новые версии | явная цель 1.27b и запрет записи версий новее |
-| Защищённые карты | режим `raw`; снятие защиты не делаем |
-| Агент тратит контекст | мало инструментов, сводки, страницы, справка по запросу |
+| A map passes the checks but the game does not open it | comparison with stock maps, a manual check at every stage, every such case becomes a rule |
+| Pathing is calculated differently from World Editor | comparison with the `wpm` of 161 stock maps |
+| Protected maps | `raw` mode; we do not remove protection |
+| The agent spends context | few tools, summaries, pages, help on demand |
 
-## 13. Аналоги
+## 13. Similar projects
 
-Все умеют работать с агентом, но рассчитаны на Reforged.
+All of them can work with an agent but target Reforged.
 
-| Проект | Что это | Берём |
+| Project | What it is | What is useful |
 |---|---|---|
-| [wc3ctl](https://github.com/GodMephisto/wc3ctl), C#, Apache-2.0 | CLI, редактор, MCP на 251 инструмент | сохранение байт в байт, набор проверок, код рендера |
-| [wc3-mcp](https://github.com/BenqsXd/wc3-mcp), Python, MIT | MCP, рельеф, проверка в игре | правила клиффов и воды, генераторы леса и рек, проверка достижимости |
-| [wc3-forge](https://github.com/StephenSHorton/wc3-forge), Go, GPL-3.0 | редактор с окном и MCP | только идеи: лицензия требует открывать код. Подтверждает, что mdx-m3-viewer подходит для сцены |
-| [warcraft-3-mcp-server](https://github.com/YElwiddi/warcraft-3-mcp-server), TypeScript, MIT | правка `.w3x` напрямую | простота первых команд |
-| [HiveWE](https://github.com/stijnherfst/HiveWE), C++ | быстрый редактор с окном | справка по рельефу и проходимости |
+| [wc3ctl](https://github.com/GodMephisto/wc3ctl), C#, Apache-2.0 | CLI, editor, MCP with 251 tools | byte-for-byte preservation, the set of checks |
+| [wc3-mcp](https://github.com/BenqsXd/wc3-mcp), Python, MIT | MCP, terrain, checking in the game | rules for cliffs and water, reachability check |
+| [wc3-forge](https://github.com/StephenSHorton/wc3-forge), Go, GPL-3.0 | an editor with a window and MCP | confirms that mdx-m3-viewer suits the scene |
+| [warcraft-3-mcp-server](https://github.com/YElwiddi/warcraft-3-mcp-server), TypeScript, MIT | edits `.w3x` directly | simplicity of the first commands |
+| [HiveWE](https://github.com/stijnherfst/HiveWE), C++ | a fast editor with a window | reference for terrain and pathing |

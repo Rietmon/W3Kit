@@ -1,27 +1,29 @@
-# Беклог w3kit
+# w3kit backlog
 
-Отложенные задачи. Сделанное отсюда удаляется, итоги - в [design.md](design.md).
+**English** | [Русский](ru/backlog.md)
 
-## Проверка баланса
-**Зачем:** в карте с кучей своих юнитов, предметов и способностей перекос не видно, пока не сыграешь.
+Postponed tasks. Finished ones are removed from here, results are in [design.md](design.md).
 
-- [ ] **Сравнение:** все юниты, герои и предметы карты в одной таблице - урон, живучесть, польза за золото. Выбивающиеся отмечены.
-- [ ] **Волны:** за сколько герой такого-то уровня убьёт волну, выживет ли, хватит ли золота.
-- [ ] **Бои:** разыграть много раз, показать, кто кого побеждает.
+## Balance check
+**Why:** in a map with many custom units, items and abilities an imbalance is not visible until you play.
 
-**Ограничения:** способности на своём скрипте нужно описывать числами отдельно. Удобство, поведение ИИ и умение игрока так не проверить.
+- [ ] **Comparison:** all units, heroes and items of the map in one table - damage, survivability, value for gold. Outliers are marked.
+- [ ] **Waves:** how long a hero of a given level needs to kill a wave, whether they survive, whether there is enough gold.
+- [ ] **Battles:** play them out many times and show who beats whom.
 
-## Модули для больших карт
-**Зачем:** JASS может всё, но большой скрипт тяжело вести.
+**Limits:** abilities with custom scripts have to be described with numbers separately. Comfort, AI behavior and player skill cannot be checked this way.
 
-- Нет модулей: у каждой системы свои глобальные переменные и длинные имена, порядок функций держится вручную, легко задеть чужую систему.
-- Нет структур: данные героев, предметов и волн лежат в параллельных массивах, кода больше.
-- Мало проверки логики: pjass ловит ошибки в коде, но не в правилах. Партии на заглушках доигрывает только арена.
+## Modules for big maps
+**Why:** JASS can do everything, but a large script is hard to maintain.
 
-**Что сделать**
-- [ ] Каждая система в своём файле, инструмент сам собирает их в один `war3map.j` в нужном порядке.
-- [ ] Имена и глобальные переменные модуля не пересекаются с чужими.
-- [ ] Данные записями вместо параллельных массивов.
-- [ ] Тесты логики на заглушках для любой карты. Основа - [simulate.mjs](../maps/survival/simulate.mjs).
+- No modules: every system has its own globals and long names, function order is kept by hand, it is easy to break someone else's system.
+- No structures: data of heroes, items and waves lies in parallel arrays, so there is more code.
+- Little logic checking: pjass finds errors in the code, not in the rules. Only the arena can play matches on stubs.
 
-**Когда:** перед первой большой картой.
+**What to do**
+- [ ] Each system in its own file, the tool assembles them into one `war3map.j` in the right order.
+- [ ] Names and globals of a module do not clash with others.
+- [ ] Data as records instead of parallel arrays.
+- [ ] Logic tests on stubs for any map. The base is [simulate.mjs](../maps/survival/simulate.mjs).
+
+**When:** before the first big map.
