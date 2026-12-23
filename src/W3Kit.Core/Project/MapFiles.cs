@@ -5,7 +5,7 @@ using W3Kit.Formats;
 
 namespace W3Kit.Project;
 
-/// <summary>Какой файл карты где лежит в проекте.</summary>
+/// <summary>Which map file lies where in the project.</summary>
 public static partial class MapFiles
 {
     public sealed record Codec(string Archive, string Path, Action<BinJson, JsonObject> Format);
@@ -26,12 +26,12 @@ public static partial class MapFiles
     public static readonly string[] Terrain = ["war3map.w3e", "war3map.wpm", "war3map.shd"];
     public static readonly string[] Script = ["war3map.j", @"scripts\war3map.j"];
     public static readonly string[] Required = ["war3map.w3i", "war3map.w3e"];
-    /// <summary>Служебные файлы архива: в проект не попадают, при сборке остаются как были.</summary>
+    /// <summary>Service files of the archive: they do not get into the project, the build keeps them as they were.</summary>
     public static readonly string[] Service = ["(listfile)", "(attributes)", "(signature)"];
 
     static readonly string[] Other = ["war3mapMap.blp", "war3mapMap.b00", "war3mapMap.tga", "war3mapPreview.tga", "war3mapPreview.blp", "war3mapPath.tga", "war3mapMisc.txt", "war3mapSkin.txt", "war3mapExtra.txt", "war3map.w3o", "conversation.json"];
 
-    /// <summary>Имена, которые удалось узнать: стандартные, из списка архива, из импорта, из скрипта и данных карты.</summary>
+    /// <summary>Names we managed to learn: standard ones, from the archive list, from the import table, from the script and map data.</summary>
     public static List<string> Names(Mpq a, IEnumerable<string> gameTables)
     {
         var all = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -61,6 +61,6 @@ public static partial class MapFiles
     [GeneratedRegex(@"[A-Za-z0-9_ ()\[\]'!&+.\\/-]{1,200}\.(mdx|mdl|blp|tga|wav|mp3|slk|txt|ai|toc|fdf)", RegexOptions.IgnoreCase)] private static partial Regex Asset();
 
     static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase) { "con", "prn", "aux", "nul", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9" };
-    /// <summary>Имена в архиве чужие: за пределы папки проекта они выйти не должны.</summary>
+    /// <summary>Names in the archive are not ours: they must not escape the project folder.</summary>
     public static bool Safe(string n) => n.Split('\\').All(s => s.Length > 0 && s.Trim() == s && !s.EndsWith('.') && s.All(c => c >= ' ' && c < '\uFFFD' && !"<>:\"/|?*".Contains(c)) && !Reserved.Contains(s.Split('.')[0]));
 }

@@ -1,4 +1,4 @@
-// Этап 0: pjass с common.j и Blizzard.j из 1.27b. node pjass.mjs <папка игры> <папка вывода> <pjass.exe> <ещё карта> [флаг, например +rb]
+// Stage 0: pjass with common.j and Blizzard.j from 1.27b. node pjass.mjs <game folder> <output folder> <pjass.exe> <one more map> [flag, for example +rb]
 import fs from 'fs';import path from 'path';import {execFile} from 'child_process';import {Mpq} from '../scene/mpq.mjs';
 const [g,out,exe,chs,flag]=process.argv.slice(2);const p=new Mpq(g+'/War3Patch.mpq');fs.writeFileSync(out+'/common.j',p.read('Scripts\\common.j'));fs.writeFileSync(out+'/Blizzard.j',p.read('Scripts\\Blizzard.j'));
 const maps=[];const walk=d=>{for(const e of fs.readdirSync(d,{withFileTypes:true})){const f=path.join(d,e.name);if(e.isDirectory())walk(f);else if(/\.w3[xm]$/i.test(e.name))maps.push(f);}};walk(g+'/Maps');maps.push(chs);

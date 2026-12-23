@@ -8,7 +8,7 @@ using W3Kit.World;
 
 namespace W3Kit.Project;
 
-/// <summary>Пустая карта с нуля: ровная земля, старты игроков, скрипт, который World Editor узнаёт как свой.</summary>
+/// <summary>An empty map from scratch: flat ground, player start locations, a script that World Editor recognizes as its own.</summary>
 public static class NewMap
 {
     static readonly Dictionary<char, (string Light, string Sound)> Look = new()
@@ -20,28 +20,28 @@ public static class NewMap
 
     public static byte[] Create(GameData game, string name, int w, int h, char tileset, int players)
     {
-        if (!Look.TryGetValue(tileset, out var look)) throw new UserError("BAD_VALUE", $"нет тайлсета {tileset}", Look.Select(k => $"{k.Key} ({k.Value.Sound})").ToArray());
-        if (w % 32 != 0 || h % 32 != 0 || w is < 32 or > 256 || h is < 32 or > 256) throw new UserError("BAD_VALUE", "размер: стороны от 32 до 256, кратные 32", "64x64", "96x96", "128x128"); if (players is < 1 or > 12) throw new UserError("BAD_VALUE", "игроков от 1 до 12"); if (name.Length is 0 or > 100) throw new UserError("BAD_VALUE", "название от 1 до 100 символов");
+        if (!Look.TryGetValue(tileset, out var look)) throw new UserError("BAD_VALUE", $"no tileset {tileset}", Look.Select(k => $"{k.Key} ({k.Value.Sound})").ToArray());
+        if (w % 32 != 0 || h % 32 != 0 || w is < 32 or > 256 || h is < 32 or > 256) throw new UserError("BAD_VALUE", "size: sides from 32 to 256, multiples of 32", "64x64", "96x96", "128x128"); if (players is < 1 or > 12) throw new UserError("BAD_VALUE", "players: from 1 to 12"); if (name.Length is 0 or > 100) throw new UserError("BAD_VALUE", "name: from 1 to 100 characters");
         var terr = game.Table(@"TerrainArt\Terrain.slk"); var cliffs = game.Table(@"TerrainArt\CliffTypes.slk"); var cl = cliffs.Ids.Where(i => i[1] == tileset).ToArray(); var tiles = terr.Ids.Where(i => i[0] == tileset).Take(16).ToArray();
-        // Первой идёт трава или снег: на ней начинается карта.
+        // Grass or snow goes first: the map starts on it.
         int basic = Array.FindIndex(tiles, i => i[1..].StartsWith("grs") || i.EndsWith("snw") || i.EndsWith("gsb")); if (basic < 0) basic = 0;
         var t = new Terrain { Tileset = tileset, Tiles = tiles, Cliffs = cl, Columns = w + 1, Rows = h + 1, OffsetX = -w * 64, OffsetY = -h * 64, Corners = new Terrain.Corner[(w + 1) * (h + 1)] };
         const int L = 6, R = 6, B = 4, T = 8;
         for (int y = 0; y <= h; y++) for (int x = 0; x <= w; x++) t.At(x, y) = new() { Ground = 0x2000, Water = 0x2000, Layer = 2, CliffType = 15, Tile = (byte)basic, GroundVariation = Editor.Variation(x, y), MapEdge = x < w && y < h && (x < L || x >= w - R || y < B || y >= h - T) };
 
         double l = t.OffsetX + L * 128, b = t.OffsetY + B * 128, r = -t.OffsetX - R * 128, u = -t.OffsetY - T * 128, cx = (l + r) / 2, cy = (b + u) / 2; var strings = new JsonObject(); string Str(string s) { strings[(strings.Count + 1).ToString()] = s; return $"TRIGSTR_{strings.Count:D3}"; }
-        // Карту с единственным слотом игра 1.27b не начинает (NEED_MORE_THAN_ONE): одиночной нужен компьютерный игрок в другой команде.
+        // The 1.27b game does not start a map with a single slot (NEED_MORE_THAN_ONE): a single-player map needs a computer player in another force.
         bool solo = players == 1; int slots = solo ? 2 : players, flags = 0xDC10 | (solo ? 0x60 : 0);
         var starts = Enumerable.Range(0, slots).Select(i => solo ? (X: cx, Y: i == 0 ? cy : Math.Round((cy + (u - b) * .34) / 64) * 64) : (X: Math.Round((cx + (r - l) * .34 * Math.Cos(Math.PI * (1 - 2.0 * i / players))) / 64) * 64, Y: Math.Round((cy + (u - b) * .34 * Math.Sin(Math.PI * (1 - 2.0 * i / players))) / 64) * 64)).ToArray();
-        var pl = new JsonArray(); for (int i = 0; i < slots; i++) pl.Add((JsonNode)new JsonObject { ["slot"] = i, ["type"] = solo && i == 1 ? 2 : 1, ["race"] = 1 + i % 4, ["fixedStart"] = solo ? 1 : 0, ["name"] = Str(solo && i == 1 ? "Противник" : $"Игрок {i + 1}"), ["x"] = starts[i].X, ["y"] = starts[i].Y });
-        var force = Str("Силы 1"); string title = Str(name), rec = Str(solo ? "1" : $"1-{players}"), desc = Str("Карта создана в w3kit"), author = Str("w3kit");
+        var pl = new JsonArray(); for (int i = 0; i < slots; i++) pl.Add((JsonNode)new JsonObject { ["slot"] = i, ["type"] = solo && i == 1 ? 2 : 1, ["race"] = 1 + i % 4, ["fixedStart"] = solo ? 1 : 0, ["name"] = Str(solo && i == 1 ? "Opponent" : $"Player {i + 1}"), ["x"] = starts[i].X, ["y"] = starts[i].Y });
+        var force = Str("Force 1"); string title = Str(name), rec = Str(solo ? "1" : $"1-{players}"), desc = Str("Map created with w3kit"), author = Str("w3kit");
         var info = new JsonObject
         {
             ["version"] = 25, ["saves"] = 1, ["editorVersion"] = 6059, ["name"] = title, ["author"] = author, ["description"] = desc, ["recommendedPlayers"] = rec,
             ["camera.left"] = l + 512, ["camera.bottom"] = b + 256, ["camera.right"] = r - 512, ["camera.top"] = u - 256, ["camera.left2"] = l + 512, ["camera.top2"] = u - 256, ["camera.right2"] = r - 512, ["camera.bottom2"] = b + 256,
             ["margin.left"] = L, ["margin.right"] = R, ["margin.bottom"] = B, ["margin.top"] = T, ["playableWidth"] = w - L - R, ["playableHeight"] = h - B - T, ["flags"] = flags, ["tileset"] = tileset.ToString(),
             ["fog.type"] = 0, ["fog.start"] = 3000, ["fog.end"] = 5000, ["fog.density"] = 0.5, ["fog.rgba"] = "000000FF", ["weather"] = "", ["lightEnvironment"] = "", ["players"] = pl,
-            ["forces"] = solo ? new JsonArray(new JsonObject { ["flags"] = 0, ["players"] = -3, ["name"] = force }, new JsonObject { ["flags"] = 0, ["players"] = 2, ["name"] = Str("Силы 2") }) : new JsonArray(new JsonObject { ["flags"] = 0, ["players"] = -1, ["name"] = force }), ["upgrades"] = new JsonArray(), ["tech"] = new JsonArray(), ["randomUnits"] = new JsonArray(), ["randomItems"] = new JsonArray(),
+            ["forces"] = solo ? new JsonArray(new JsonObject { ["flags"] = 0, ["players"] = -3, ["name"] = force }, new JsonObject { ["flags"] = 0, ["players"] = 2, ["name"] = Str("Force 2") }) : new JsonArray(new JsonObject { ["flags"] = 0, ["players"] = -1, ["name"] = force }), ["upgrades"] = new JsonArray(), ["tech"] = new JsonArray(), ["randomUnits"] = new JsonArray(), ["randomItems"] = new JsonArray(),
         };
         var units = new JsonArray(); for (int i = 0; i < slots; i++) units.Add((JsonNode)new JsonObject { ["id"] = "sloc", ["x"] = starts[i].X, ["y"] = starts[i].Y, ["z"] = 0, ["angle"] = 270, ["owner"] = i, ["n"] = i });
         var field = PlayField.Of(t, info); var tree = new JsonObject { ["version"] = 7, ["categories"] = new JsonArray(new JsonObject { ["id"] = 0, ["name"] = "Initialization" }), ["unknown"] = 2, ["variables"] = new JsonArray(), ["triggers"] = new JsonArray() };
@@ -60,7 +60,7 @@ public static class NewMap
     {
         int n = starts.Length; var s = new StringBuilder("""
             //===========================================================================
-            // Скрипт карты: создан в w3kit
+            // Map script: created with w3kit
             //===========================================================================
             globals
             endglobals

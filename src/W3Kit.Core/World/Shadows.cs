@@ -2,7 +2,7 @@ using W3Kit.Formats;
 
 namespace W3Kit.World;
 
-/// <summary>Тень рельефа (war3map.shd): свет с юго-запада, наклон подобран по стандартным картам. Тени декораций сюда не входят.</summary>
+/// <summary>Terrain shadow (war3map.shd): light from the south-west, the slope was fitted to stock maps. Doodad shadows are not included.</summary>
 public static class Shadows
 {
     const double Slope = 0.6 * 128;

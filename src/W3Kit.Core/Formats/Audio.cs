@@ -2,15 +2,15 @@ using System.Buffers.Binary;
 
 namespace W3Kit.Formats;
 
-/// <summary>Что игра 1.27b умеет играть: WAV PCM и MP3. Длительность считаем сами: её ждут ролики.</summary>
+/// <summary>What the 1.27b game can play: WAV PCM and MP3. We compute the duration ourselves: cinematics rely on it.</summary>
 public sealed record Audio(string Kind, int Ms, int Channels, int Rate, string? Problem)
 {
     public static Audio Read(byte[] d)
     {
         if (d.Length > 44 && d.AsSpan(0, 4).SequenceEqual("RIFF"u8) && d.AsSpan(8, 4).SequenceEqual("WAVE"u8)) return Wav(d);
-        if (d.Length > 4 && d.AsSpan(0, 4).SequenceEqual("fLaC"u8)) throw new InvalidDataException("FLAC игра 1.27b не играет, нужен WAV или MP3");
-        if (d.Length > 4 && d.AsSpan(0, 4).SequenceEqual("OggS"u8)) throw new InvalidDataException("OGG игра 1.27b не играет, нужен WAV или MP3");
-        return Mp3(d) ?? throw new InvalidDataException("это не WAV и не MP3");
+        if (d.Length > 4 && d.AsSpan(0, 4).SequenceEqual("fLaC"u8)) throw new InvalidDataException("FLAC does not play in the 1.27b game, use WAV or MP3");
+        if (d.Length > 4 && d.AsSpan(0, 4).SequenceEqual("OggS"u8)) throw new InvalidDataException("OGG does not play in the 1.27b game, use WAV or MP3");
+        return Mp3(d) ?? throw new InvalidDataException("this is neither WAV nor MP3");
     }
     static Audio Wav(byte[] d)
     {
@@ -22,12 +22,12 @@ public sealed record Audio(string Kind, int Ms, int Channels, int Rate, string? 
             if (d.AsSpan((int)p, 4).SequenceEqual("data"u8))
             {
                 if (bytes <= 0) break; long len = Math.Min(n, d.Length - p - 8);
-                var bad = format == 1 && (bits is 8 or 16) ? null : $"WAV {(format == 1 ? bits + " бит" : "формата " + format)}: игра надёжно играет PCM 16 бит";
-                return new("wav", (int)(len * 1000 / bytes), ch, rate, bad ?? (ch > 2 ? $"каналов {ch}, нужно 1 или 2" : null));
+                var bad = format == 1 && (bits is 8 or 16) ? null : $"WAV {(format == 1 ? bits + " bit" : "of format " + format)}: the game reliably plays 16 bit PCM";
+                return new("wav", (int)(len * 1000 / bytes), ch, rate, bad ?? (ch > 2 ? $"channels {ch}, 1 are allowed, or 2" : null));
             }
             p += 8 + (long)n + (n & 1);
         }
-        throw new InvalidDataException("WAV повреждён: нет описания или данных");
+        throw new InvalidDataException("WAV is damaged: no header or data");
     }
     static readonly int[] V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320], V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
     static Audio? Mp3(byte[] d)

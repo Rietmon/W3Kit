@@ -1,6 +1,6 @@
 namespace W3Kit.Game;
 
-/// <summary>Таблица SYLK: первая строка - имена колонок, первая колонка - код.</summary>
+/// <summary>SYLK table: the first row holds column names, the first column holds the id.</summary>
 public sealed class Slk
 {
     readonly Dictionary<string, Dictionary<string, string>> _rows = []; readonly List<string> _ids = [];

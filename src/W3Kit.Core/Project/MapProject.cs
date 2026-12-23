@@ -7,7 +7,7 @@ using W3Kit.Formats;
 namespace W3Kit.Project;
 
 /// <summary>
-/// Карта, разложенная в папку. Рядом лежит исходный архив: всё, что не меняли, при сборке берётся из него байт в байт.
+/// A map laid out in a folder. The source archive lies next to it: the build takes everything unchanged from it byte for byte.
 /// </summary>
 public sealed class MapProject
 {
@@ -23,40 +23,40 @@ public sealed class MapProject
             if (File.Exists(Path.Combine(d.FullName, Manifest)))
             {
                 var m = Load(Path.Combine(d.FullName, Manifest));
-                if (m["format"]?.GetValue<int>() != 1) throw new UserError("PROJECT_VERSION", "проект создан другой версией w3kit");
+                if (m["format"]?.GetValue<int>() != 1) throw new UserError("PROJECT_VERSION", "the project was created by another version w3kit");
                 return new(d.FullName, m);
             }
-        throw new UserError("NO_PROJECT", $"в {Path.GetFullPath(dir)} и выше нет проекта карты (файла {Manifest})", "w3kit import <карта.w3x> <папка>");
+        throw new UserError("NO_PROJECT", $"in {Path.GetFullPath(dir)} and above there is no map project (file {Manifest})", "w3kit import <map.w3x> <folder>");
     }
     static JsonObject Load(string path)
     {
         try { return BinJson.Parse(File.ReadAllText(path)); }
-        catch (JsonException e) { throw new UserError("BAD_JSON", $"{path}: строка {e.LineNumber + 1}: {e.Message}"); }
+        catch (JsonException e) { throw new UserError("BAD_JSON", $"{path}: line {e.LineNumber + 1}: {e.Message}"); }
     }
     public string At(string rel) => Path.Combine(Root, rel.Replace('/', Path.DirectorySeparatorChar));
     public JsonObject? Json(string rel) => File.Exists(At(rel)) ? Load(At(rel)) : null;
     public Mpq OpenSource()
     {
-        if (!File.Exists(At(Source))) throw new UserError("NO_SOURCE", $"нет {Source}: без него не собрать нетронутые файлы");
+        if (!File.Exists(At(Source))) throw new UserError("NO_SOURCE", $"no {Source}: untouched files cannot be assembled without it");
         return Mpq.Open(File.ReadAllBytes(At(Source)));
     }
     static string Hash(byte[] b) => Convert.ToHexStringLower(SHA256.HashData(b));
 
     public static MapProject Import(string map, string dir, TriggerFunctions fn, IEnumerable<string> gameTables)
     {
-        if (!File.Exists(map)) throw new UserError("NO_FILE", $"нет файла {map}");
+        if (!File.Exists(map)) throw new UserError("NO_FILE", $"no file {map}");
         dir = Path.GetFullPath(dir);
-        if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any()) throw new UserError("NOT_EMPTY", $"папка {dir} не пуста, импорт в неё не делается");
+        if (Directory.Exists(dir) && Directory.EnumerateFileSystemEntries(dir).Any()) throw new UserError("NOT_EMPTY", $"folder {dir} is not empty, nothing is imported into it");
         var data = File.ReadAllBytes(map); Mpq a;
         try { a = Mpq.Open(data); }
         catch (InvalidDataException e)
         {
-            var hint = data.AsSpan().StartsWith("SERZ"u8) ? " Файл упакован (SERZ), этот формат не поддерживается." : "";
+            var hint = data.AsSpan().StartsWith("SERZ"u8) ? " The file is packed (SERZ), this format is not supported." : "";
             throw new UserError("BAD_ARCHIVE", e.Message + "." + hint);
         }
         byte[]? w3i; try { w3i = a.Read("war3map.w3i"); } catch (InvalidDataException) { w3i = null; }
-        if (w3i is null || w3i.Length < 4) throw new UserError("NOT_A_MAP", "в архиве нет war3map.w3i: это не карта");
-        int v = BitConverter.ToInt32(w3i); if (v > 25) throw new UserError("NOT_127", $"карта сохранена редактором новее 1.27b (w3i версии {v}, нужна не выше 25)");
+        if (w3i is null || w3i.Length < 4) throw new UserError("NOT_A_MAP", "the archive has no war3map.w3i: this is not a map");
+        int v = BitConverter.ToInt32(w3i); if (v > 25) throw new UserError("NOT_127", $"the map was saved by an editor newer than 1.27b (w3i version {v}, the highest supported is 25)");
 
         var parent = Path.GetDirectoryName(dir)!; Directory.CreateDirectory(parent);
         var tmp = Path.Combine(parent, "." + Path.GetFileName(dir) + "-" + Guid.NewGuid().ToString("N")[..8]); Directory.CreateDirectory(tmp);
@@ -80,7 +80,7 @@ public sealed class MapProject
                 try
                 {
                     var text = BinJson.Format(BinJson.Decode(d, c.Format));
-                    if (!BinJson.Encode(BinJson.Parse(text), c.Format).AsSpan().SequenceEqual(d)) throw new InvalidDataException("обратная запись не совпала с исходником");
+                    if (!BinJson.Encode(BinJson.Parse(text), c.Format).AsSpan().SequenceEqual(d)) throw new InvalidDataException("writing back did not match the source");
                     Put(c.Path, Encoding.UTF8.GetBytes(text)); Entry(c.Archive, c.Path, "json", d); Done(c.Archive);
                 }
                 catch (Exception e) when (e is InvalidDataException or JsonException or OverflowException) { why[c.Archive] = e.Message; }
@@ -92,22 +92,22 @@ public sealed class MapProject
                 try
                 {
                     var (t, guessed) = Wtg.Decode(g, fn); var text = BinJson.Format(t);
-                    if (!BinJson.Encode(BinJson.Parse(text), Wtg.Format).AsSpan().SequenceEqual(g)) throw new InvalidDataException("обратная запись не совпала с исходником");
+                    if (!BinJson.Encode(BinJson.Parse(text), Wtg.Format).AsSpan().SequenceEqual(g)) throw new InvalidDataException("writing back did not match the source");
                     var x = BinJson.Decode(ct, Codecs.TriggerText); var trig = t["triggers"]!.AsArray(); int i = 0;
                     void Out(JsonObject o, string rel) { if (o["text"] is not { } q) return; Put(rel, BinJson.ToBytes(q.GetValue<string>())); o.Remove("text"); o["file"] = rel; }
                     Out(x, "triggers/header.j");
                     foreach (var o in x["texts"]!.AsArray()) { var name = i < trig.Count ? trig[i]!["name"]!.GetValue<string>() : "extra"; Out(o!.AsObject(), $"triggers/{i:D4}_{Slug(name)}.j"); i++; }
                     var p = Path.Combine(tmp, "triggers"); Directory.CreateDirectory(p);
-                    if (!EncodeTexts(x, r => File.ReadAllBytes(Path.Combine(tmp, r))).AsSpan().SequenceEqual(ct)) throw new InvalidDataException("тексты триггеров не совпали при обратной записи");
+                    if (!EncodeTexts(x, r => File.ReadAllBytes(Path.Combine(tmp, r))).AsSpan().SequenceEqual(ct)) throw new InvalidDataException("trigger texts did not match when written back");
                     Put(MapFiles.Tree, Encoding.UTF8.GetBytes(text)); Put(MapFiles.Texts, Encoding.UTF8.GetBytes(BinJson.Format(x)));
-                    Entry(MapFiles.Wtg, MapFiles.Tree, "wtg", g, guessed.Count > 0 ? "функции не из 1.27b, число параметров подобрано: " + string.Join(", ", guessed.Keys) : null);
+                    Entry(MapFiles.Wtg, MapFiles.Tree, "wtg", g, guessed.Count > 0 ? "functions are not from 1.27b, the number of parameters was inferred: " + string.Join(", ", guessed.Keys) : null);
                     Entry(MapFiles.Wct, MapFiles.Texts, "wct", ct); Done(MapFiles.Wtg); Done(MapFiles.Wct); tree = true;
                 }
                 catch (Exception e) when (e is InvalidDataException or JsonException)
                 {
                     why[MapFiles.Wtg] = e.Message; var p = Path.Combine(tmp, "triggers"); if (Directory.Exists(p)) Directory.Delete(p, true);
                 }
-            else if (Take(MapFiles.Wtg) is not null || Take(MapFiles.Wct) is not null) why[MapFiles.Wtg] = "дерево триггеров стёрто или неполное, правится скрипт";
+            else if (Take(MapFiles.Wtg) is not null || Take(MapFiles.Wct) is not null) why[MapFiles.Wtg] = "the trigger tree is erased or incomplete, edit the script";
 
             int bad = 0;
             foreach (var (n, b) in left)
@@ -142,14 +142,14 @@ public sealed class MapProject
     }
 
     Dictionary<string, string>? _raw;
-    /// <summary>Где в проекте лежит неразобранный файл карты. Новым место в assets.</summary>
+    /// <summary>Where an unparsed map file lies in the project. New ones go to assets.</summary>
     public string AssetPath(string archive)
     {
         _raw ??= Meta["files"]!.AsArray().Where(f => f!["kind"]!.GetValue<string>() == "raw").GroupBy(f => f!["archive"]!.GetValue<string>(), StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First()!["path"]!.GetValue<string>(), StringComparer.OrdinalIgnoreCase);
         if (_raw.TryGetValue(archive, out var p)) return p; if (!MapFiles.Safe(archive)) return "assets/unsafe"; var rel = archive.Replace('\\', '/'); return File.Exists(At("raw/" + rel)) ? "raw/" + rel : "assets/" + rel;
     }
 
-    /// <summary>Файлы карты, которые отличаются от исходника. null = удалён.</summary>
+    /// <summary>Map files that differ from the source. null means removed.</summary>
     public Dictionary<string, byte[]?> Changes(Mpq source)
     {
         var res = new Dictionary<string, byte[]?>(StringComparer.OrdinalIgnoreCase); var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -158,7 +158,7 @@ public sealed class MapProject
             string archive = n!["archive"]!.GetValue<string>(), rel = n["path"]!.GetValue<string>(), kind = n["kind"]!.GetValue<string>(); known.Add(rel);
             if (!File.Exists(At(rel)))
             {
-                if (MapFiles.Required.Contains(archive, StringComparer.OrdinalIgnoreCase)) throw new UserError("MISSING_FILE", $"нет обязательного файла {rel}");
+                if (MapFiles.Required.Contains(archive, StringComparer.OrdinalIgnoreCase)) throw new UserError("MISSING_FILE", $"missing required file {rel}");
                 res[archive] = null; continue;
             }
             byte[] b = EncodeFile(archive, rel, kind, source);
@@ -172,7 +172,7 @@ public sealed class MapProject
             foreach (var f in Directory.EnumerateFiles(At(top), "*", SearchOption.AllDirectories))
             {
                 var rel = Path.GetRelativePath(Root, f).Replace('\\', '/'); if (known.Contains(rel)) continue;
-                var name = rel[(top.Length + 1)..].Replace('/', '\\'); if (!MapFiles.Safe(name)) throw new UserError("BAD_NAME", $"имя {rel} не подходит для архива");
+                var name = rel[(top.Length + 1)..].Replace('/', '\\'); if (!MapFiles.Safe(name)) throw new UserError("BAD_NAME", $"name {rel} is not suitable for the archive");
                 res[name] = File.ReadAllBytes(f);
             }
         }
@@ -196,20 +196,20 @@ public sealed class MapProject
     }
     byte[] Text(string rel)
     {
-        var p = Path.GetFullPath(At(rel)); if (!p.StartsWith(Path.GetFullPath(At("triggers")) + Path.DirectorySeparatorChar)) throw new UserError("BAD_NAME", $"текст триггера вне папки triggers: {rel}");
-        return File.Exists(p) ? File.ReadAllBytes(p) : throw new UserError("MISSING_FILE", $"нет файла {rel}");
+        var p = Path.GetFullPath(At(rel)); if (!p.StartsWith(Path.GetFullPath(At("triggers")) + Path.DirectorySeparatorChar)) throw new UserError("BAD_NAME", $"trigger text is outside the folder triggers: {rel}");
+        return File.Exists(p) ? File.ReadAllBytes(p) : throw new UserError("MISSING_FILE", $"no file {rel}");
     }
 
-    /// <summary>Собирает карту и перечитывает её: изменённое записалось, остальное совпадает с исходником.</summary>
+    /// <summary>Builds the map and reads it back: changes were written, everything else matches the source.</summary>
     public (string Path, int Size, string[] Changed) Build(string? output)
     {
         var src = OpenSource(); var ch = Changes(src);
         var name = Meta["name"]!.GetValue<string>(); var path = Path.GetFullPath(output ?? At("build/" + name));
-        if (path.Equals(Path.GetFullPath(At(Source)), StringComparison.OrdinalIgnoreCase)) throw new UserError("BAD_OUTPUT", "исходник проекта не перезаписывается");
+        if (path.Equals(Path.GetFullPath(At(Source)), StringComparison.OrdinalIgnoreCase)) throw new UserError("BAD_OUTPUT", "the project source is never overwritten");
         var write = new Dictionary<string, byte[]?>(ch, StringComparer.OrdinalIgnoreCase);
         if (ch.Count > 0)
         {
-            // Контрольные суммы и подпись относятся к старому содержимому, список имён дополняем.
+            // Checksums and the signature belong to the old contents, the list of names is extended.
             foreach (var n in new[] { "(attributes)", "(signature)" }) if (src.Has(n)) write[n] = null;
             if (src.Has("(listfile)"))
             {
@@ -219,8 +219,8 @@ public sealed class MapProject
             }
         }
         var data = src.Rebuild(write, Meta["files"]!.AsArray().Select(f => f!["archive"]!.GetValue<string>()).Concat(MapFiles.Service).ToList()); var back = Mpq.Open(data);
-        foreach (var (n, b) in ch) if (b is null ? back.Has(n) : !b.AsSpan().SequenceEqual(back.Read(n))) throw new InvalidDataException($"проверка сборки: {n} записан неверно");
-        foreach (var f in Meta["files"]!.AsArray()) { var n = f!["archive"]!.GetValue<string>(); if (!ch.ContainsKey(n) && Hash(back.Read(n)!) != f["sha256"]!.GetValue<string>()) throw new InvalidDataException($"проверка сборки: {n} повреждён"); }
+        foreach (var (n, b) in ch) if (b is null ? back.Has(n) : !b.AsSpan().SequenceEqual(back.Read(n))) throw new InvalidDataException($"build check: {n} was written incorrectly");
+        foreach (var f in Meta["files"]!.AsArray()) { var n = f!["archive"]!.GetValue<string>(); if (!ch.ContainsKey(n) && Hash(back.Read(n)!) != f["sha256"]!.GetValue<string>()) throw new InvalidDataException($"build check: {n} is damaged"); }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!); var tmp = path + ".tmp"; File.WriteAllBytes(tmp, data); Disk.MoveFile(tmp, path);
         return (path, data.Length, ch.Select(c => (c.Value is null ? "-" : "*") + c.Key).Order().ToArray());
     }

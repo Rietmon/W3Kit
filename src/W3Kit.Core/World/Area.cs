@@ -1,9 +1,9 @@
 namespace W3Kit.World;
 
-/// <summary>Область кисти в координатах карты. Глубина точки - расстояние до края внутрь, снаружи отрицательная.</summary>
+/// <summary>Brush area in map coordinates. The depth of a point is its distance inside from the edge, negative outside.</summary>
 public sealed class Area(Func<double, double, double> depth, double half, double[] box)
 {
-    /// <summary>Расстояние от края до середины: на нём кисть набирает полную силу.</summary>
+    /// <summary>Distance from the edge to the middle: over it the brush reaches full strength.</summary>
     public double Half => half;
     public double[] Box => box;
     public double Depth(double x, double y) => depth(x, y);
@@ -11,7 +11,7 @@ public sealed class Area(Func<double, double, double> depth, double half, double
     public static Area All(double[] map) => new((_, _) => double.PositiveInfinity, double.PositiveInfinity, map);
     public static Area Circle(double x, double y, double r) => new((a, b) => r - Math.Sqrt((a - x) * (a - x) + (b - y) * (b - y)), r, [x - r, y - r, x + r, y + r]);
     public static Area Rect(double l, double b, double r, double t) => new((x, y) => Math.Min(Math.Min(x - l, r - x), Math.Min(y - b, t - y)), Math.Min(r - l, t - b) / 2, [l, b, r, t]);
-    /// <summary>Полоса вдоль ломаной: дорога, река, стена.</summary>
+    /// <summary>A strip along a polyline: road, river, wall.</summary>
     public static Area Path(double[][] p, double width) => new((x, y) =>
     {
         double best = double.MaxValue;
@@ -24,14 +24,14 @@ public sealed class Area(Func<double, double, double> depth, double half, double
     }, width / 2, [p.Min(q => q[0]) - width / 2, p.Min(q => q[1]) - width / 2, p.Max(q => q[0]) + width / 2, p.Max(q => q[1]) + width / 2]);
 }
 
-/// <summary>Повторяемая случайность: одинаковые точка и зерно дают одно число от 0 до 1.</summary>
+/// <summary>Repeatable randomness: the same point and seed give the same number from 0 to 1.</summary>
 public static class Noise
 {
     public static double At(int x, int y, int seed)
     {
         uint h = unchecked((uint)(x * 374761393 + y * 668265263 + seed * 1274126177)); h = unchecked((h ^ h >> 13) * 1274126177); h = unchecked((h ^ h >> 15) * 2246822519); return (h ^ h >> 16) / 4294967296.0;
     }
-    /// <summary>Плавный шум от -1 до 1, три октавы.</summary>
+    /// <summary>Smooth noise from -1 to 1, three octaves.</summary>
     public static double Smooth(double x, double y, int seed)
     {
         double s = 0, a = 1, n = 0;

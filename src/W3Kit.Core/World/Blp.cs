@@ -2,10 +2,10 @@ using System.Buffers.Binary;
 
 namespace W3Kit.World;
 
-/// <summary>Картинки BLP1: средний цвет текстуры и запись с палитрой.</summary>
+/// <summary>BLP1 images: average texture color and writing with a palette.</summary>
 public static class Blp
 {
-    /// <summary>Средний цвет (r, g, b). Для JPEG хватает нулевых коэффициентов блоков.</summary>
+    /// <summary>Average color (r, g, b). For JPEG the zero coefficients of blocks are enough.</summary>
     public static (double R, double G, double B)? Average(byte[] d)
     {
         if (d.Length < 160 || !d.AsSpan(0, 4).SequenceEqual("BLP1"u8)) return null;
@@ -18,7 +18,7 @@ public static class Blp
         int head = I(156); var j = new byte[head + len]; d.AsSpan(160, head).CopyTo(j); d.AsSpan(at, len).CopyTo(j.AsSpan(head)); return Jpeg(j);
     }
 
-    /// <summary>JPEG клиента: обычный последовательный, каналы хранятся как B, G, R, A без преобразования цвета.</summary>
+    /// <summary>JPEG of the client: ordinary sequential, channels are stored as B, G, R, A without color conversion.</summary>
     static (double, double, double)? Jpeg(byte[] d)
     {
         var q = new int[4]; var huff = new Dictionary<int, (int[] Min, int[] Max, int[] Ptr, byte[] Val)>(); (int Id, int H, int V, int Q)[] comp = []; int w = 0, h = 0, restart = 0, p = 2;
@@ -44,8 +44,8 @@ public static class Blp
 
         (double, double, double)? Scan(int at, Dictionary<int, int> tab)
         {
-            int bits = 0, buf = 0; int Bit() { if (bits == 0) { if (at >= d.Length) throw new InvalidDataException("JPEG обрывается"); buf = d[at++]; if (buf == 0xFF) { if (at < d.Length && d[at] == 0) at++; else throw new InvalidDataException("JPEG обрывается"); } bits = 8; } bits--; return buf >> bits & 1; }
-            int Sym(int id) { var (min, max, ptr, val) = huff[id]; int c = 0; for (int i = 1; i <= 16; i++) { c = c << 1 | Bit(); if (max[i] >= c && c >= min[i]) return val[ptr[i] + c - min[i]]; } throw new InvalidDataException("код JPEG"); }
+            int bits = 0, buf = 0; int Bit() { if (bits == 0) { if (at >= d.Length) throw new InvalidDataException("JPEG breaks off"); buf = d[at++]; if (buf == 0xFF) { if (at < d.Length && d[at] == 0) at++; else throw new InvalidDataException("JPEG breaks off"); } bits = 8; } bits--; return buf >> bits & 1; }
+            int Sym(int id) { var (min, max, ptr, val) = huff[id]; int c = 0; for (int i = 1; i <= 16; i++) { c = c << 1 | Bit(); if (max[i] >= c && c >= min[i]) return val[ptr[i] + c - min[i]]; } throw new InvalidDataException("id JPEG"); }
             int hm = comp.Max(c => c.H), vm = comp.Max(c => c.V), mcus = ((w + 8 * hm - 1) / (8 * hm)) * ((h + 8 * vm - 1) / (8 * vm)); var pred = new int[comp.Length]; var sum = new double[comp.Length]; var cnt = new int[comp.Length];
             for (int n = 0; n < mcus; n++)
             {
@@ -60,9 +60,9 @@ public static class Blp
         }
     }
 
-    /// <summary>BLP1 с палитрой до 256 цветов: rgb по 3 байта на точку, строки сверху вниз.</summary>
+    /// <summary>BLP1 with a palette of up to 256 colors: rgb with 3 bytes per pixel, rows from top to bottom.</summary>
     public static byte[] Write(byte[] rgb, int size) => Write(Enumerable.Range(0, size * size).Select(i => rgb[i * 3] << 16 | rgb[i * 3 + 1] << 8 | rgb[i * 3 + 2]).ToArray(), size, size, false);
-    /// <summary>То же из точек argb любого размера, при alpha с прозрачностью 8 бит.</summary>
+    /// <summary>The same from argb pixels of any size, with 8 bit transparency if alpha is set.</summary>
     public static byte[] Write(int[] px, int width, int height, bool alpha)
     {
         const int Rgb = 0xFFFFFF; var pal = Palette(px.Select(p => p & Rgb).ToArray()); var near = new Dictionary<int, byte>(); int mips = (int)Math.Log2(Math.Max(width, height)) + 1, k = alpha ? 2 : 1; var m = new MemoryStream(); using var w = new BinaryWriter(m);
@@ -84,7 +84,7 @@ public static class Blp
         }
         w.Flush(); return m.ToArray();
     }
-    /// <summary>Деление по самому длинному каналу, пока не станет 256 групп.</summary>
+    /// <summary>Splitting along the longest channel until there are 256 groups.</summary>
     static List<int> Palette(int[] px)
     {
         var boxes = new List<(int[] C, int Sh, int Span)>(); void Add(int[] c) { int bs = 0, span = 0; for (int s = 0; s < 24; s += 8) { int r = c.Max(x => x >> s & 255) - c.Min(x => x >> s & 255); if (r > span) { span = r; bs = s; } } boxes.Add((c, bs, span)); }

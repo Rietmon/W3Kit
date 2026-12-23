@@ -6,8 +6,8 @@ using W3Kit.Project;
 namespace W3Kit.Edit;
 
 /// <summary>
-/// Журнал правок в .w3kit/history. Запись создаётся раньше, чем меняются файлы: если процесс прервали,
-/// следующая команда вернёт прежнее состояние.
+/// Edit journal in .w3kit/history. A record is made before the files change: if the process was interrupted,
+/// the next command restores the previous state.
 /// </summary>
 public sealed class History : IDisposable
 {
@@ -18,7 +18,7 @@ public sealed class History : IDisposable
     {
         _p = p; _dir = p.At(".w3kit/history"); Directory.CreateDirectory(_dir);
         try { _lock = new FileStream(p.At(".w3kit/lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-        catch (IOException) { throw new UserError("BUSY", "проект сейчас правит другая команда, повтори позже"); }
+        catch (IOException) { throw new UserError("BUSY", "another command is editing the project right now, try again later"); }
         try { Recover(); } catch { _lock.Dispose(); throw; }
     }
     public void Dispose() => _lock.Dispose();
@@ -66,21 +66,21 @@ public sealed class History : IDisposable
         return rev;
     }
 
-    /// <param name="redo">true - вернуть отменённое.</param>
+    /// <param name="redo">true - bring back what was undone.</param>
     public JsonObject Step(bool redo)
     {
-        int head = Head, rev = redo ? head + 1 : head; if (rev == 0 || !Directory.Exists(Entry(rev))) throw new UserError("NOTHING", redo ? "возвращать нечего" : "отменять нечего");
+        int head = Head, rev = redo ? head + 1 : head; if (rev == 0 || !Directory.Exists(Entry(rev))) throw new UserError("NOTHING", redo ? "nothing to redo" : "nothing to undo");
         var m = Meta(rev); string from = redo ? "before" : "after", to = redo ? "after" : "before";
         var bad = m["files"]!.AsArray().Where(f => Hash(_p.At(S(f!, "path")!)) != S(f!, from)).Select(f => S(f!, "path")!).ToArray();
-        if (bad.Length > 0) throw new UserError("CHANGED_OUTSIDE", $"файлы изменены руками после правки {rev}, шаг их затрёт: {string.Join(", ", bad)}");
+        if (bad.Length > 0) throw new UserError("CHANGED_OUTSIDE", $"files were changed by hand after edit {rev}, this step would overwrite them: {string.Join(", ", bad)}");
         foreach (var f in m["files"]!.AsArray()) Restore(rev, f!, to);
         SetHead(redo ? rev : rev - 1);
         return new() { ["ok"] = true, ["rev"] = Head, [redo ? "redone" : "undone"] = m["summary"]!.DeepClone(), ["files"] = new JsonArray(m["files"]!.AsArray().Select(f => (JsonNode)S(f!, "path")!).ToArray()) };
     }
-    /// <summary>Файлы проекта такими, какими были после правки rev; 0 - до первой правки.</summary>
+    /// <summary>Project files as they were after edit rev; 0 means before the first edit.</summary>
     public Func<string, byte[]?> At(int rev)
     {
-        var old = new Dictionary<string, byte[]?>(); for (int r = Head; r > rev; r--) { if (!Directory.Exists(Entry(r))) throw new UserError("NOTHING", $"правки {r} уже нет в журнале, хранятся последние {Keep}"); foreach (var f in Meta(r)["files"]!.AsArray()) old[S(f!, "path")!] = S(f!, "before") is null ? null : File.ReadAllBytes(Path.Combine(Entry(r), "before-" + f!["i"])); }
+        var old = new Dictionary<string, byte[]?>(); for (int r = Head; r > rev; r--) { if (!Directory.Exists(Entry(r))) throw new UserError("NOTHING", $"edit {r} is no longer in the journal, it keeps the last {Keep}"); foreach (var f in Meta(r)["files"]!.AsArray()) old[S(f!, "path")!] = S(f!, "before") is null ? null : File.ReadAllBytes(Path.Combine(Entry(r), "before-" + f!["i"])); }
         return rel => old.TryGetValue(rel, out var b) ? b : File.Exists(_p.At(rel)) ? File.ReadAllBytes(_p.At(rel)) : null;
     }
     public JsonObject Log(int limit)

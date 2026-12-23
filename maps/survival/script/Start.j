@@ -1,6 +1,6 @@
 function Start_Leave takes nothing returns nothing
     local integer i = GetPlayerId(GetTriggerPlayer())
-    call Arena_Say(GetPlayerName(GetTriggerPlayer()) + " покидает арену.")
+    call Arena_Say(GetPlayerName(GetTriggerPlayer()) + " leaves the arena.")
     if udg_Hero[i] != null then
         call RemoveUnit(udg_Hero[i])
         set udg_Hero[i] = null
@@ -17,9 +17,9 @@ function Start_Actions takes nothing returns nothing
         set i = i + 1
     endloop
     set udg_NextDialog = CreateTimerDialog(udg_NextTimer)
-    call TimerDialogSetTitle(udg_NextDialog, "Следующая волна")
-    call CreateQuestBJ(bj_QUESTTYPE_REQ_DISCOVERED, "Защита обелиска", "Отбейте 15 волн и сохраните обелиск в центре арены. Волны 5, 10 и 15 ведёт босс. Павший герой возвращается через несколько секунд. Золото дают за врагов и за каждую отбитую волну, лавки стоят на плато.", "ReplaceableTextures\\CommandButtons\\BTNIceCrownObelisk.blp")
-    call Arena_Say("Защитите |cff80c0ffобелиск рассвета|r. Первая волна через 45 секунд.")
+    call TimerDialogSetTitle(udg_NextDialog, "Next wave")
+    call CreateQuestBJ(bj_QUESTTYPE_REQ_DISCOVERED, "Obelisk defense", "Repel 15 waves and keep the obelisk in the center of the arena alive. Waves 5, 10 and 15 are led by a boss. A fallen hero returns after a few seconds. You earn gold for enemies and for every repelled wave, the shops are on the plateau.", "ReplaceableTextures\\CommandButtons\\BTNIceCrownObelisk.blp")
+    call Arena_Say("Defend the |cff80c0ffDawn Obelisk|r. The first wave comes in 45 seconds.")
     call Waves_Schedule(45.0)
     call Heroes_Offer()
 endfunction

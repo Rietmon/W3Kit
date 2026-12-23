@@ -5,7 +5,7 @@ using W3Kit.Game;
 
 namespace W3Kit.World;
 
-/// <summary>Игровое поле без полей по краям, в единицах карты.</summary>
+/// <summary>The playing field without the edge margins, in map units.</summary>
 public sealed record PlayField(double X, double Y, double W, double H)
 {
     public static PlayField Of(Terrain t, JsonObject? info)
@@ -13,16 +13,16 @@ public sealed record PlayField(double X, double Y, double W, double H)
         int M(string k) => info?["margin." + k]?.GetValue<int>() ?? 0; int l = M("left"), b = M("bottom");
         return new(t.OffsetX + l * 128, t.OffsetY + b * 128, Math.Max(1, t.Width - l - M("right")) * 128, Math.Max(1, t.Height - b - M("top")) * 128);
     }
-    /// <summary>Точка карты на квадратной миникарте 256x256.</summary>
+    /// <summary>A map point on the square minimap 256x256.</summary>
     public (int X, int Y) Pixel(double x, double y) { double m = Math.Max(W, H); return ((int)((x - X - W / 2) / m * 256 + 128), (int)(128 - (y - Y - H / 2) / m * 256)); }
 }
 
 public static class Minimap
 {
-    /// <summary>Цвета игроков в порядке номеров, как их пишет World Editor в war3map.mmp (BGRA).</summary>
+    /// <summary>Player colors in slot order, as World Editor writes them to war3map.mmp (BGRA).</summary>
     public static readonly string[] Colors = ["0303FFFF", "FF4200FF", "B9E61CFF", "810054FF", "01FCFFFF", "0E8AFEFF", "00C020FF", "B05BE5FF", "979695FF", "F1BF7EFF", "466210FF", "042A4EFF"];
 
-    /// <param name="trees">Где стоят деревья и крупные декорации.</param>
+    /// <param name="trees">Where trees and large doodads stand.</param>
     public static byte[] Render(Terrain t, PlayField f, GameData game, Func<string, string?> file, IEnumerable<(double X, double Y)> trees)
     {
         var terr = game.Table(@"TerrainArt\Terrain.slk"); var water = game.Table(@"TerrainArt\Water.slk"); float off = new Pathing(game).WaterOffset(t.Tileset); double N(string c, double d) => double.TryParse(water.Get(t.Tileset + "Sha", c), CultureInfo.InvariantCulture, out var v) ? v : d;
@@ -42,7 +42,7 @@ public static class Minimap
         return Blp.Write(rgb, 256);
     }
 
-    /// <summary>Значки war3map.mmp: рудники, нейтральные здания, старты.</summary>
+    /// <summary>war3map.mmp icons: gold mines, neutral buildings, start locations.</summary>
     public static List<JsonObject> Icons(JsonArray units, PlayField f, GameData game, Func<string, string> baseOf)
     {
         var r = new List<JsonObject>();

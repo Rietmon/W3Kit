@@ -8,16 +8,16 @@ using W3Kit.Project;
 
 namespace W3Kit.Commands;
 
-/// <summary>Все действия инструмента. Ничего не печатает: возвращает JSON, оболочки CLI и MCP только показывают его.</summary>
+/// <summary>All actions of the tool. Prints nothing: returns JSON, the CLI and MCP shells only display it.</summary>
 public sealed partial class Workspace(string gameDir, string projectDir, string pjass = "", GameData? shared = null) : IDisposable
 {
     readonly bool _own = shared is null; GameData? _game = shared, _mapGame; MapProject? _project;
     public void Dispose() { if (_own) _game?.Dispose(); _mapGame?.Dispose(); }
 
     GameData Game => _game ??= new(NeedGame());
-    string NeedGame() => gameDir != "" ? gameDir : throw new UserError("NO_GAME", "не указана папка игры", "--game <папка>", "переменная W3KIT_GAME", "файл w3kit.local.json: {\"game\": \"...\"}");
+    string NeedGame() => gameDir != "" ? gameDir : throw new UserError("NO_GAME", "the game folder is not set", "--game <folder>", "variable W3KIT_GAME", "file w3kit.local.json: {\"game\": \"...\"}");
     MapProject Project => _project ??= MapProject.Open(projectDir);
-    /// <summary>Данные игры глазами карты: её таблицы поверх клиентских, набор баланса по её настройкам.</summary>
+    /// <summary>Game data as the map sees it: its tables over the client ones, balance set by its settings.</summary>
     GameData MapGame
     {
         get
@@ -28,7 +28,7 @@ public sealed partial class Workspace(string gameDir, string projectDir, string 
         }
     }
 
-    // ---------- карта ----------
+    // ---------- map ----------
     public JsonObject Import(string map, string dir)
     {
         _project = MapProject.Import(map, dir, Game.Triggers(), GameData.TableNames);
@@ -38,7 +38,7 @@ public sealed partial class Workspace(string gameDir, string projectDir, string 
     public JsonObject Status()
     {
         var r = Summary(); var ch = Project.Changes(Project.OpenSource());
-        r["changed"] = new JsonArray(ch.Select(c => (JsonNode)((c.Value is null ? "удалён " : "изменён ") + c.Key)).ToArray());
+        r["changed"] = new JsonArray(ch.Select(c => (JsonNode)((c.Value is null ? "removed " : "changed ") + c.Key)).ToArray());
         return r;
     }
     JsonObject Summary()
@@ -51,35 +51,35 @@ public sealed partial class Workspace(string gameDir, string projectDir, string 
             r["players"] = info["players"]!.AsArray().Count; r["w3i"] = info["version"]!.DeepClone();
         }
         var c = new JsonObject();
-        foreach (var k in GameData.Kinds) if (Project.Json($"objects/{k.File}.json") is { } o) c[k.File] = $"своих {o["custom"]!.AsArray().Count}, изменённых {o["changed"]!.AsArray().Count}";
+        foreach (var k in GameData.Kinds) if (Project.Json($"objects/{k.File}.json") is { } o) c[k.File] = $"custom {o["custom"]!.AsArray().Count}, changed {o["changed"]!.AsArray().Count}";
         foreach (var (f, a) in Placed) if (Project.Json($"placed/{f}.json") is { } o) c["placed." + f] = o[a]!.AsArray().Count;
         if (Project.Json(MapFiles.Tree) is { } t) c["triggers"] = t["triggers"]!.AsArray().Count;
         c["functions"] = Functions().Count; if (Project.Json(MapFiles.Strings) is { } s) c["strings"] = s.Count;
         r["counts"] = c;
         var notes = new JsonArray();
         foreach (var f in m["files"]!.AsArray()) if (f!["note"] is { } n) notes.Add((JsonNode)$"{f["archive"]}: {n}");
-        foreach (var f in m["unreadable"]!.AsArray()) notes.Add((JsonNode)$"{f!["archive"]}: не читается ({f["why"]}), в сборке останется как был");
-        if (m["unnamed"]!.GetValue<int>() is > 0 and var u) notes.Add((JsonNode)$"файлов без известного имени: {u}, в сборке останутся как были");
-        if (m["triggers"]!.GetValue<string>() == "none") notes.Add((JsonNode)"дерева триггеров нет, логика правится в script/");
+        foreach (var f in m["unreadable"]!.AsArray()) notes.Add((JsonNode)$"{f!["archive"]}: cannot be read ({f["why"]}), the build keeps it as it was");
+        if (m["unnamed"]!.GetValue<int>() is > 0 and var u) notes.Add((JsonNode)$"files with an unknown name: {u}, the build keeps them as they were");
+        if (m["triggers"]!.GetValue<string>() == "none") notes.Add((JsonNode)"there is no trigger tree, edit the logic in script/");
         r["notes"] = notes; return r;
     }
 
     public JsonObject Build(string? output, bool force = false)
     {
         var bad = NewIssues().Where(i => i.Error).ToList();
-        if (bad.Count > 0 && !force) throw new UserError("CHECK_FAILED", "карта не собрана, правки внесли ошибки:\n" + List(bad), "w3kit check", "build --force");
+        if (bad.Count > 0 && !force) throw new UserError("CHECK_FAILED", "the map was not built, the edits introduced errors:\n" + List(bad), "w3kit check", "build --force");
         var (p, size, ch) = Project.Build(output);
-        if (size > 8 << 20) bad.Add(new("MAP_SIZE", false, "build", "карта больше 8 МБ: клиенты более старых версий, чем 1.27b, не примут её по сети"));
+        if (size > 8 << 20) bad.Add(new("MAP_SIZE", false, "build", "the map is over 8 MB: clients older than 1.27b will not accept it over the network"));
         return new() { ["issues"] = new JsonArray(bad.Select(i => (JsonNode)i.Json()).ToArray()), ["ok"] = true, ["path"] = p, ["bytes"] = size, ["changed"] = new JsonArray(ch.Select(c => (JsonNode)c).ToArray()), ["identical"] = ch.Length == 0 };
     }
 
-    // ---------- поиск по карте ----------
+    // ---------- map search ----------
     static readonly (string File, string List)[] Placed = [("units", "units"), ("doodads", "doodads"), ("regions", "regions"), ("cameras", "cameras"), ("sounds", "sounds")];
     public static readonly string[] Sections = ["objects", "units", "doodads", "regions", "cameras", "sounds", "triggers", "functions", "strings", "files"];
 
     public JsonObject Find(string? text, string[] sections, float[]? near, int limit, int offset)
     {
-        foreach (var s in sections) if (!Sections.Contains(s)) throw new UserError("UNKNOWN_SECTION", $"нет раздела {s}", Sections);
+        foreach (var s in sections) if (!Sections.Contains(s)) throw new UserError("UNKNOWN_SECTION", $"no section {s}", Sections);
         if (near is not null && sections.Length == 0) sections = ["units", "doodads", "regions"];
         var hits = new List<JsonObject>(); bool In(string s) => sections.Length == 0 || sections.Contains(s);
         bool Has(params string?[] v) => string.IsNullOrEmpty(text) || v.Any(x => x?.Contains(text, StringComparison.OrdinalIgnoreCase) == true);
@@ -91,7 +91,7 @@ public sealed partial class Workspace(string gameDir, string projectDir, string 
             foreach (var u in o[f]!.AsArray())
             {
                 var id = u!["id"]!.GetValue<string>(); float x = F(u, "x"), y = F(u, "y"); if (!Near(x, y)) continue;
-                if (!names.TryGetValue(id, out var n)) names[id] = n = id == "sloc" ? "стартовая точка" : kinds.Select(GameData.KindOf).Where(k => Known(k, id)).Select(k => Name(k, id)).FirstOrDefault() ?? "?";
+                if (!names.TryGetValue(id, out var n)) names[id] = n = id == "sloc" ? "start location" : kinds.Select(GameData.KindOf).Where(k => Known(k, id)).Select(k => Name(k, id)).FirstOrDefault() ?? "?";
                 if (!Has(id, n)) continue;
                 var h = new JsonObject { ["in"] = f, ["n"] = u["n"]!.DeepClone(), ["id"] = id, ["name"] = n, ["x"] = x, ["y"] = y }; if (u["owner"] is { } ow) h["owner"] = ow.DeepClone(); hits.Add(h);
             }
@@ -120,7 +120,7 @@ public sealed partial class Workspace(string gameDir, string projectDir, string 
         r["items"] = new JsonArray(hits.Skip(offset).Take(limit).Select(h => (JsonNode)h).ToArray()); if (offset + limit < hits.Count) r["next"] = offset + limit; return r;
     }
 
-    // ---------- объекты ----------
+    // ---------- objects ----------
     List<(Kind K, string Id, string Base, JsonObject? Row)>? _objects;
     List<(Kind K, string Id, string Base, JsonObject? Row)> Objects()
     {
@@ -130,7 +130,7 @@ public sealed partial class Workspace(string gameDir, string projectDir, string 
             var seen = new HashSet<string>();
             if (Project.Json($"objects/{k.File}.json") is { } o)
                 foreach (var t in new[] { "custom", "changed" }) foreach (var x in o[t]!.AsArray()) { var b = x!["base"]!.GetValue<string>(); var id = t == "custom" ? x["id"]!.GetValue<string>() : b; if (seen.Add(id)) r.Add((k, id, b, x.AsObject())); }
-            // Оптимизированная карта держит свои объекты прямо в таблицах.
+            // An optimized map keeps its objects right in the tables.
             if (!ReferenceEquals(MapGame.Table(k.Tables[0]), null)) foreach (var id in MapGame.Ids(k)) if (!Game.Has(k, id) && seen.Add(id)) r.Add((k, id, MapGame.Table(k.Tables[0]).Get(id, "code") ?? "", null));
         }
         return _objects = r;
@@ -163,7 +163,7 @@ public sealed partial class Workspace(string gameDir, string projectDir, string 
         }
         foreach (var f in Functions()) if (f.Name == what) res.Add(new() { ["in"] = "functions", ["name"] = f.Name, ["at"] = $"{ScriptPath()}:{f.Line}", ["body"] = f.Body });
         if (Tr(what) is var s && s != what) res.Add(new() { ["in"] = "strings", ["id"] = what, ["text"] = s });
-        if (res.Count == 0) { var near = Find(what, [], null, 5, 0)["items"]!.AsArray(); throw new UserError("NOT_FOUND", $"в карте нет «{what}»", near.Select(x => (x!["id"] ?? x["name"] ?? x["archive"])!.ToString()).Distinct().ToArray()); }
+        if (res.Count == 0) { var near = Find(what, [], null, 5, 0)["items"]!.AsArray(); throw new UserError("NOT_FOUND", $"the map has no '{what}'", near.Select(x => (x!["id"] ?? x["name"] ?? x["archive"])!.ToString()).Distinct().ToArray()); }
         return res.Count == 1 ? res[0] : new() { ["matches"] = new JsonArray(res.Select(x => (JsonNode)x).ToArray()) };
     }
 
@@ -191,7 +191,7 @@ public sealed partial class Workspace(string gameDir, string projectDir, string 
         return r;
     }
 
-    // ---------- данные игры ----------
+    // ---------- game data ----------
     public JsonObject DataFind(string text, string? kind, int limit, int offset)
     {
         var hits = new List<(int Rank, JsonObject O)>(); void Add(string k, string id, string name, JsonObject o) { int r = id.Equals(text, StringComparison.OrdinalIgnoreCase) || name.Equals(text, StringComparison.OrdinalIgnoreCase) ? 0 : name.StartsWith(text, StringComparison.OrdinalIgnoreCase) || id.StartsWith(text, StringComparison.OrdinalIgnoreCase) ? 1 : 2; hits.Add((r, o)); }
@@ -209,13 +209,13 @@ public sealed partial class Workspace(string gameDir, string projectDir, string 
     {
         var res = GameData.Kinds.Where(k => Game.Has(k, id)).Select(k => Card(Game, k, id, (k, id, id, null), all)).ToList();
         foreach (var (n, l) in Natives()) if (n == id) res.Add(new() { ["in"] = "native", ["name"] = n, ["signature"] = l });
-        if (res.Count == 0) throw new UserError("NOT_FOUND", $"в данных игры нет «{id}»", DataFind(id, null, 5, 0)["items"]!.AsArray().Select(x => (x!["id"] ?? x["name"])!.ToString()).ToArray());
+        if (res.Count == 0) throw new UserError("NOT_FOUND", $"the game data has no '{id}'", DataFind(id, null, 5, 0)["items"]!.AsArray().Select(x => (x!["id"] ?? x["name"])!.ToString()).ToArray());
         return res.Count == 1 ? res[0] : new() { ["matches"] = new JsonArray(res.Select(x => (JsonNode)x).ToArray()) };
     }
     IEnumerable<(string, string)> Natives() => new[] { "common.j", "Blizzard.j" }.SelectMany(f => NativeLine().Matches(Game.Text(@"Scripts\" + f)).Select(m => (m.Groups[1].Value, m.Value.Trim())));
     [GeneratedRegex(@"^[ \t]*(?:constant\s+)?(?:native|function)\s+(\w+)\s+takes[^\r\n]*", RegexOptions.Multiline)] private static partial Regex NativeLine();
 
-    // ---------- скрипт ----------
+    // ---------- script ----------
     sealed record Fn(string Name, int Line, int Lines, string Body); List<Fn>? _fns;
     string? ScriptPath() => MapFiles.Script.Select(s => Project.Meta["files"]!.AsArray().FirstOrDefault(f => f!["archive"]!.GetValue<string>().Equals(s, StringComparison.OrdinalIgnoreCase))?["path"]!.GetValue<string>()).FirstOrDefault(p => p is not null && File.Exists(Project.At(p)));
     List<Fn> Functions()

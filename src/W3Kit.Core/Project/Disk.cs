@@ -1,6 +1,6 @@
 namespace W3Kit.Project;
 
-/// <summary>Переименования с повтором: антивирус и индексатор Windows на миг держат только что записанное, и первая попытка падает.</summary>
+/// <summary>Renames with retries: antivirus and the Windows indexer hold a freshly written file for a moment and the first attempt fails.</summary>
 public static class Disk
 {
     public static void MoveDirectory(string from, string to) => Retry(() => Directory.Move(from, to));

@@ -8,8 +8,8 @@ using System.Text.Json.Nodes;
 namespace W3Kit.Formats;
 
 /// <summary>
-/// Двусторонний кодек: одно описание формата и читает байты в JSON, и пишет JSON в байты.
-/// Поля со значением по умолчанию в JSON не попадают.
+/// Two-way codec: a single format description both reads bytes into JSON and writes JSON into bytes.
+/// Fields with the default value are left out of the JSON.
 /// </summary>
 public sealed class BinJson
 {
@@ -27,21 +27,21 @@ public sealed class BinJson
     {
         var io = new BinJson(data); var o = new JsonObject(); format(io, o);
         int rest = data.Length - io._pos;
-        if (rest > 64) throw new InvalidDataException($"лишние {rest} байт в конце");
-        if (rest > 0) o["tail"] = Convert.ToHexString(data.AsSpan(io._pos)); // мусор защитников карт храним как есть
+        if (rest > 64) throw new InvalidDataException($"extra {rest} bytes at the end");
+        if (rest > 0) o["tail"] = Convert.ToHexString(data.AsSpan(io._pos)); // junk from map protectors is kept as is
         return o;
     }
     public static byte[] Encode(JsonObject o, Action<BinJson, JsonObject> format) { var io = new BinJson(); format(io, o); if (o["tail"] is { } t) io.WriteBytes(Convert.FromHexString(t.GetValue<string>())); return io._out.ToArray(); }
 
     public ReadOnlySpan<byte> Take(int n)
     {
-        if (n < 0 || _pos + (long)n > _in.Length) throw new InvalidDataException($"файл обрывается на {_pos}");
+        if (n < 0 || _pos + (long)n > _in.Length) throw new InvalidDataException($"the file breaks off at {_pos}");
         var s = _in.AsSpan(_pos, n); _pos += n; return s;
     }
-    static JsonNode Need(JsonObject o, string k) => o[k] ?? throw new InvalidDataException($"нет поля {k}");
+    static JsonNode Need(JsonObject o, string k) => o[k] ?? throw new InvalidDataException($"has no field {k}");
     static T Get<T>(JsonNode n, string k)
     {
-        try { return n.GetValue<T>(); } catch (Exception e) when (e is FormatException or InvalidOperationException) { throw new InvalidDataException($"поле {k}: неверное значение {n.ToJsonString()}"); }
+        try { return n.GetValue<T>(); } catch (Exception e) when (e is FormatException or InvalidOperationException) { throw new InvalidDataException($"field {k}: invalid value {n.ToJsonString()}"); }
     }
 
     public int RawInt(int v = 0)
@@ -70,7 +70,7 @@ public sealed class BinJson
         if (n.GetValueKind() == JsonValueKind.String && n.GetValue<string>() is { } s && s.StartsWith("bits:")) return BitConverter.Int32BitsToSingle(int.Parse(s.AsSpan(5), NumberStyles.HexNumber));
         return Get<float>(n, k);
     }
-    /// <summary>В файле радианы, в JSON градусы. Точность подбирается так, чтобы обратный перевод дал те же биты.</summary>
+    /// <summary>Radians in the file, degrees in JSON. Precision is chosen so that converting back gives the same bits.</summary>
     public void Angle(JsonObject o, string k)
     {
         if (Writing) { double d = Get<double>(Need(o, k), k); RawInt(BitConverter.SingleToInt32Bits((float)(d * Math.PI / 180))); return; }
@@ -86,10 +86,10 @@ public sealed class BinJson
     public string RawStr(string s = "")
     {
         if (Writing) { _out.Write(ToBytes(s)); _out.WriteByte(0); return s; }
-        int e = Array.IndexOf(_in, (byte)0, _pos); if (e < 0) throw new InvalidDataException($"строка без конца на {_pos}");
+        int e = Array.IndexOf(_in, (byte)0, _pos); if (e < 0) throw new InvalidDataException($"unterminated string at {_pos}");
         var r = FromBytes(_in.AsSpan(_pos, e - _pos)); _pos = e + 1; return r;
     }
-    /// <summary>Битые байты UTF-8 хранятся символами U+F700..U+F7FF и возвращаются на место при записи.</summary>
+    /// <summary>Broken UTF-8 bytes are kept as characters U+F700..U+F7FF and put back when writing.</summary>
     public static string FromBytes(ReadOnlySpan<byte> b)
     {
         try { return Strict.GetString(b); } catch (DecoderFallbackException) { }
@@ -108,12 +108,12 @@ public sealed class BinJson
         for (int i = 0; i <= s.Length; i++) if (i == s.Length || s[i] is >= '\uF700' and <= '\uF7FF') { m.Write(Encoding.UTF8.GetBytes(s[from..i])); if (i < s.Length) m.WriteByte((byte)(s[i] - 0xF700)); from = i + 1; }
         return m.ToArray();
     }
-    /// <summary>Код из 4 символов, пустой = нули.</summary>
+    /// <summary>A code of 4 characters, empty means zeros.</summary>
     public string RawCode(string c = "")
     {
         if (!Writing) { var v = Encoding.Latin1.GetString(Take(4)); return v == "\0\0\0\0" ? "" : v; }
         if (c == "") c = "\0\0\0\0";
-        if (c.Length != 4 || c.Any(x => x > 255)) throw new InvalidDataException($"код должен быть из 4 символов: {c}");
+        if (c.Length != 4 || c.Any(x => x > 255)) throw new InvalidDataException($"a code must have 4 characters: {c}");
         _out.Write(Encoding.Latin1.GetBytes(c)); return c;
     }
     public string Code(JsonObject o, string k, string? def = null)
@@ -125,23 +125,23 @@ public sealed class BinJson
     {
         if (!Writing) { var v = Convert.ToHexString(Take(n)); if (v != def) o[k] = v; return; }
         var b = Convert.FromHexString(o[k] is { } x ? Get<string>(x, k) : def ?? Get<string>(Need(o, k), k));
-        if (b.Length != n) throw new InvalidDataException($"поле {k}: нужно {n} байт"); _out.Write(b);
+        if (b.Length != n) throw new InvalidDataException($"field {k}: needed {n} bytes"); _out.Write(b);
     }
-    public void Magic(string m) { if (Writing) _out.Write(Encoding.ASCII.GetBytes(m)); else if (Encoding.Latin1.GetString(Take(m.Length)) != m) throw new InvalidDataException($"нет подписи {m}"); }
+    public void Magic(string m) { if (Writing) _out.Write(Encoding.ASCII.GetBytes(m)); else if (Encoding.Latin1.GetString(Take(m.Length)) != m) throw new InvalidDataException($"no signature {m}"); }
 
-    /// <summary>Список с числом элементов впереди. Пустой список в JSON не попадает, если <paramref name="keep"/> не задан.</summary>
+    /// <summary>A list with the element count in front. An empty list is left out of the JSON if <paramref name="keep"/> is not set.</summary>
     public void List(JsonObject o, string k, Action<JsonObject> item, bool keep = false)
     {
         if (!Writing)
         {
-            int n = RawInt(); if (n < 0 || n > _in.Length - _pos) throw new InvalidDataException($"неправдоподобное число записей {k}: {n}");
+            int n = RawInt(); if (n < 0 || n > _in.Length - _pos) throw new InvalidDataException($"implausible number of records {k}: {n}");
             var a = new JsonArray(); for (int i = 0; i < n; i++) { var x = new JsonObject(); item(x); a.Add((JsonNode)x); }
             if (n > 0 || keep) o[k] = a; return;
         }
         var arr = o[k]?.AsArray(); RawInt(arr?.Count ?? 0);
         if (arr is not null) foreach (var x in arr) item(x!.AsObject());
     }
-    /// <summary>Хвостовой раздел, которого может не быть в файле.</summary>
+    /// <summary>A trailing section that may be missing from the file.</summary>
     public bool Optional(JsonObject o, string k) => Writing ? o.ContainsKey(k) : _in.Length - _pos >= 4;
 
     public byte[] Bytes(int n) => Take(n).ToArray();
@@ -149,7 +149,7 @@ public sealed class BinJson
 
     static readonly JsonSerializerOptions Line = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>Каждая запись списка на своей строке: так читается git diff.</summary>
+    /// <summary>Each list record on its own line: this is easier to read in git diff.</summary>
     public static string Format(JsonObject o)
     {
         var sb = new StringBuilder("{\n"); int i = 0;
@@ -165,5 +165,5 @@ public sealed class BinJson
         }
         return sb.Append("}\n").ToString();
     }
-    public static JsonObject Parse(string s) => JsonNode.Parse(s)?.AsObject() ?? throw new InvalidDataException("пустой JSON");
+    public static JsonObject Parse(string s) => JsonNode.Parse(s)?.AsObject() ?? throw new InvalidDataException("empty JSON");
 }

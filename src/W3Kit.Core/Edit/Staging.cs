@@ -5,7 +5,7 @@ using W3Kit.Project;
 
 namespace W3Kit.Edit;
 
-/// <summary>Правки в памяти. На диск попадают все сразу или никакие.</summary>
+/// <summary>Edits in memory. All of them reach the disk at once or none do.</summary>
 public sealed class Staging(MapProject project)
 {
     readonly Dictionary<string, (JsonObject Doc, string Before)> _json = []; readonly Dictionary<string, string?> _text = []; readonly Dictionary<string, byte[]?> _bytes = [];
@@ -27,9 +27,9 @@ public sealed class Staging(MapProject project)
     public void SetBytes(string rel, byte[]? data) => _bytes[rel] = data;
     public void SetText(string rel, string? text) => _text[rel] = text;
 
-    // ---------- свои файлы ----------
+    // ---------- custom files ----------
     readonly Dictionary<string, bool> _assets = new(StringComparer.OrdinalIgnoreCase);
-    /// <summary>Добавленные (true) и удалённые (false) в этой пачке файлы карты по имени в архиве.</summary>
+    /// <summary>Map files added (true) and removed (false) in this batch, by archive name.</summary>
     public IReadOnlyDictionary<string, bool> Assets => _assets;
     public byte[]? Asset(string archive) => Bytes(project.AssetPath(archive));
     public void SetAsset(string archive, byte[]? data) { _assets[archive] = data is not null; SetBytes(project.AssetPath(archive), data); }

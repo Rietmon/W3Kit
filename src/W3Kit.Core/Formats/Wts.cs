@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 
 namespace W3Kit.Formats;
 
-/// <summary>war3map.wts. Правка меняет только тексты нужных строк: комментарии и отступы остаются на месте.</summary>
+/// <summary>war3map.wts. An edit changes only the texts of the needed strings: comments and indents stay in place.</summary>
 public static class Wts
 {
     readonly record struct Entry(string Id, int From, int To);
@@ -45,11 +45,11 @@ public static class Wts
         sb.Append(t, p, t.Length - p);
         foreach (var (k, v) in o) if (!seen.Contains(k))
         {
-            if (!uint.TryParse(k, out _)) throw new InvalidDataException($"номер строки должен быть числом: {k}");
+            if (!uint.TryParse(k, out _)) throw new InvalidDataException($"a string id must be a number: {k}");
             var s = v!.GetValue<string>(); Check(k, s); if (sb.Length > 1 && sb[^1] != '\n') sb.Append("\r\n");
             sb.Append("STRING ").Append(k).Append("\r\n{\r\n").Append(s.Replace("\n", "\r\n")).Append("\r\n}\r\n\r\n");
         }
         return BinJson.ToBytes(sb.ToString());
     }
-    static void Check(string id, string s) { if (s.Split('\n').Any(l => l.TrimStart().StartsWith('}'))) throw new InvalidDataException($"строка {id}: '}}' в начале строки закроет текст раньше времени"); }
+    static void Check(string id, string s) { if (s.Split('\n').Any(l => l.TrimStart().StartsWith('}'))) throw new InvalidDataException($"line {id}: '}}' at the start of a line would close the text too early"); }
 }

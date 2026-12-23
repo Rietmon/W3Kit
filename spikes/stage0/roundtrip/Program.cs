@@ -1,6 +1,6 @@
-// Этап 0: читает и пишет ли War3Net карты 1.27b без потерь.
-// dotnet run -c Release -- <папка игры> [ещё карты...]
-// Игра и карты открываются только на чтение, результат остаётся в памяти.
+// Stage 0: can War3Net read and write 1.27b maps without losses.
+// dotnet run -c Release -- <game folder> [more maps...]
+// The game and maps are opened read-only, the result stays in memory.
 using System.Collections.Concurrent;
 using System.Text;
 using War3Net.Build.Extensions;
@@ -53,7 +53,7 @@ var codecs = new (string File, string Label, Func<byte[], byte[]> Rewrite)[]
     ("war3map.w3q", "", d => { var v = In(d, r => r.ReadUpgradeObjectData()); return Bin(w => w.Write(v)); }),
     ("war3map.w3h", "", d => { var v = In(d, r => r.ReadBuffObjectData()); return Bin(w => w.Write(v)); }),
     ("war3map.wtg", " (TriggerData 1.27b)", d => { var v = In(d, r => r.ReadMapTriggers(td)); return Bin(w => w.Write(v)); }),
-    ("war3map.wtg", " (встроенный)", d => { var v = In(d, r => r.ReadMapTriggers()); return Bin(w => w.Write(v)); }),
+    ("war3map.wtg", " (built-in)", d => { var v = In(d, r => r.ReadMapTriggers()); return Bin(w => w.Write(v)); }),
     ("war3map.wct", "", d => { var v = In(d, r => r.ReadMapCustomTextTriggers(Encoding.UTF8)); return Bin(w => w.Write(v, utf8)); }),
     ("war3map.wts", "", d => {
         bool bom = d.AsSpan().StartsWith(Encoding.UTF8.Preamble);
@@ -71,13 +71,13 @@ Parallel.ForEach(maps, new ParallelOptions { MaxDegreeOfParallelism = 6 }, path 
     bool stock = !path.Contains("Download") && !args.Skip(1).Contains(path);
     MpqArchive a;
     try { a = MpqArchive.Open(Ro(path), true); }
-    catch (Exception e) { res.Add(("открытие", stock, "FAIL " + e.GetType().Name, name)); return; }
+    catch (Exception e) { res.Add(("opening", stock, "FAIL " + e.GetType().Name, name)); return; }
     using (a)
     {
-        res.Add(("открытие", stock, "OK", name));
+        res.Add(("opening", stock, "OK", name));
         byte[]? info = null;
         try { info = Read(a, "war3map.w3i"); } catch { }
-        if (info is null || info.Length < 4 || BitConverter.ToInt32(info) > 25) { res.Add(("пропуск: не 1.27b", stock, "OK", name)); return; }
+        if (info is null || info.Length < 4 || BitConverter.ToInt32(info) > 25) { res.Add(("skipped: not 1.27b", stock, "OK", name)); return; }
         foreach (var c in codecs)
         {
             byte[]? d;
@@ -93,7 +93,7 @@ Parallel.ForEach(maps, new ParallelOptions { MaxDegreeOfParallelism = 6 }, path 
             catch (Exception e) { o = "PARSE " + e.GetType().Name + ": " + e.Message.Split('\n')[0]; }
             res.Add((c.File + c.Label, stock, o, name));
         }
-        // Пересборка архива: меняем один файл, остальное обязано остаться прежним.
+        // Rebuilding the archive: one file changes, everything else must stay the same.
         try
         {
             var b = new MpqArchiveBuilder(a);
@@ -113,18 +113,18 @@ Parallel.ForEach(maps, new ParallelOptions { MaxDegreeOfParallelism = 6 }, path 
                 if (y is null || !x.AsSpan().SequenceEqual(y)) { lost++; if (first == "") first = f; }
             }
             bool added = Read(n, "w3kit.txt")?.AsSpan().SequenceEqual(mark) == true;
-            res.Add(("пересборка архива", stock, lost == 0 && added ? "OK" : $"DIFF {lost} files, {first}, added={added}", name));
+            res.Add(("archive rebuild", stock, lost == 0 && added ? "OK" : $"DIFF {lost} files, {first}, added={added}", name));
         }
-        catch (Exception e) { res.Add(("пересборка архива", stock, "FAIL " + e.GetType().Name + ": " + e.Message.Split('\n')[0], name)); }
+        catch (Exception e) { res.Add(("archive rebuild", stock, "FAIL " + e.GetType().Name + ": " + e.Message.Split('\n')[0], name)); }
     }
 });
-Console.WriteLine($"карт {maps.Count}, {clock.Elapsed.TotalSeconds:F1} с");
-Console.WriteLine($"{"",-34}{"стандартные",14}{"сторонние",14}");
+Console.WriteLine($"maps {maps.Count}, {clock.Elapsed.TotalSeconds:F1} s");
+Console.WriteLine($"{"",-34}{"stock",14}{"third-party",14}");
 foreach (var g in res.GroupBy(r => r.Key).OrderBy(g => g.Key))
 {
     string Cell(bool s) { var x = g.Where(r => r.Stock == s).ToList(); return $"{x.Count(r => r.Outcome == "OK")}/{x.Count}"; }
     Console.WriteLine($"{g.Key,-34}{Cell(true),14}{Cell(false),14}");
-    foreach (var bad in g.Where(r => r.Outcome != "OK").GroupBy(r => r.Outcome.Split(' ')[0] + (r.Stock ? " стандартная" : " сторонняя")))
+    foreach (var bad in g.Where(r => r.Outcome != "OK").GroupBy(r => r.Outcome.Split(' ')[0] + (r.Stock ? " stock" : " third-party")))
         foreach (var b in bad.Take(3)) Console.WriteLine($"      {bad.Key}: {b.Map}: {b.Outcome}");
 }
 foreach (var m in args.Skip(1)) Console.WriteLine(Path.GetFileName(m) + ": " + string.Join("; ", res.Where(r => r.Map == Path.GetFileName(m) && r.Outcome != "OK").Select(r => r.Key + " " + r.Outcome)));

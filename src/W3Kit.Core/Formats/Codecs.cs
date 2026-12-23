@@ -3,12 +3,12 @@ using System.Text.Json.Nodes;
 
 namespace W3Kit.Formats;
 
-/// <summary>Описания файлов карты. Каждое работает в обе стороны.</summary>
+/// <summary>Descriptions of map files. Each works in both directions.</summary>
 public static class Codecs
 {
     public static void Info(BinJson io, JsonObject o)
     {
-        int v = io.Int(o, "version"); if (v is not (18 or 25 or 28 or 31 or 33)) throw new InvalidDataException($"w3i версии {v}");
+        int v = io.Int(o, "version"); if (v is not (18 or 25 or 28 or 31 or 33)) throw new InvalidDataException($"w3i version {v}");
         io.Int(o, "saves"); io.Int(o, "editorVersion");
         if (v >= 27) for (int i = 0; i < 4; i++) io.Int(o, "gameVersion" + i);
         io.Str(o, "name"); io.Str(o, "author"); io.Str(o, "description"); io.Str(o, "recommendedPlayers");
@@ -54,10 +54,10 @@ public static class Codecs
     }
     static void Drops(BinJson io, JsonObject d) => io.List(d, "drops", s => io.List(s, "items", i => { io.Code(i, "id", ""); io.Int(i, "chance"); }));
 
-    /// <param name="skin">Поле skinId: есть только у карт с w3i v31+, по самому файлу не видно.</param>
+    /// <param name="skin">The skinId field: only maps with w3i v31+ have it, the file itself does not show it.</param>
     public static Action<BinJson, JsonObject> Doodads(bool skin) => (io, o) =>
     {
-        io.Magic("W3do"); int v = io.Int(o, "version"); io.Int(o, "subversion"); if (v is not (7 or 8)) throw new InvalidDataException($"doo версии {v}");
+        io.Magic("W3do"); int v = io.Int(o, "version"); io.Int(o, "subversion"); if (v is not (7 or 8)) throw new InvalidDataException($"doo version {v}");
         if (!io.Writing && skin) o["skins"] = true; bool s = o["skins"] is not null;
         io.List(o, "doodads", d => { Place(io, d, s); io.Byte(d, "flags", 2); io.Byte(d, "life", 100); if (v >= 8) { io.Int(d, "itemTable", -1); Drops(io, d); } io.Int(d, "n"); }, true);
         io.Int(o, "specialVersion", 0); io.List(o, "special", d => { io.Code(d, "id"); io.Int(d, "z"); io.Int(d, "x"); io.Int(d, "y"); });
@@ -65,7 +65,7 @@ public static class Codecs
 
     public static Action<BinJson, JsonObject> Units(bool skin) => (io, o) =>
     {
-        io.Magic("W3do"); int v = io.Int(o, "version"), sub = io.Int(o, "subversion"); if (v is not (7 or 8)) throw new InvalidDataException($"doo версии {v}");
+        io.Magic("W3do"); int v = io.Int(o, "version"), sub = io.Int(o, "subversion"); if (v is not (7 or 8)) throw new InvalidDataException($"doo version {v}");
         if (!io.Writing && skin) o["skins"] = true; bool s = o["skins"] is not null;
         io.List(o, "units", d =>
         {
@@ -79,7 +79,7 @@ public static class Codecs
                 case 0: io.Hex(d, "randomAny", 4, "01000000"); break;
                 case 1: io.Int(d, "randomGroup"); io.Int(d, "randomColumn"); break;
                 case 2: io.List(d, "randomTable", r => { io.Code(r, "id"); io.Int(r, "chance"); }); break;
-                default: break; // -1 или мусор, как 641 в (4)Roundabout: данных за ним нет
+                default: break; // -1 or junk such as 641 in (4)Roundabout: no data follows it
             }
             io.Int(d, "color", -1); io.Int(d, "waygate", -1); io.Int(d, "n");
         }, true);
@@ -104,7 +104,7 @@ public static class Codecs
 
     public static void Sounds(BinJson io, JsonObject o)
     {
-        int v = io.Int(o, "version"); if (v != 1) throw new InvalidDataException($"w3s версии {v}");
+        int v = io.Int(o, "version"); if (v != 1) throw new InvalidDataException($"w3s version {v}");
         io.List(o, "sounds", s =>
         {
             io.Str(s, "name"); io.Str(s, "path"); io.Str(s, "eax", ""); io.Int(s, "flags"); io.Int(s, "fadeIn"); io.Int(s, "fadeOut"); io.Int(s, "volume", -1);
@@ -118,12 +118,12 @@ public static class Codecs
     public static void Icons(BinJson io, JsonObject o) { io.Int(o, "version"); io.List(o, "icons", i => { io.Int(i, "type"); io.Int(i, "x"); io.Int(i, "y"); io.Hex(i, "bgra", 4); }, true); }
 
     /// <summary>
-    /// Объектные данные. Ключ: код поля, для уровня "код@уровень", для ячейки Data "код@уровень.колонка".
-    /// Целое - int, число с точкой - real, суффикс ":u" - unreal.
+    /// Object data. Key: a field code, for a level "code@level", for a cell of Data "code@level.column".
+    /// An integer is int, a number with a point is real, the suffix ":u" - unreal.
     /// </summary>
     public static Action<BinJson, JsonObject> Objects(bool levels) => (io, o) =>
     {
-        int v = io.Int(o, "version"); if (v is not (1 or 2)) throw new InvalidDataException($"объектные данные версии {v}");
+        int v = io.Int(o, "version"); if (v is not (1 or 2)) throw new InvalidDataException($"object data of version {v}");
         foreach (var table in new[] { "changed", "custom" }) io.List(o, table, x =>
         {
             var b = io.Code(x, "base"); var id = io.Code(x, "id", "");
@@ -133,7 +133,7 @@ public static class Codecs
                 for (int i = 0; i < n; i++)
                 {
                     var k = io.RawCode(); int t = io.RawInt(), lv = 0, col = 0; if (levels) { lv = io.RawInt(); col = io.RawInt(); }
-                    JsonNode val = t switch { 0 => io.RawInt(), 1 or 2 => Real(BitConverter.Int32BitsToSingle(io.RawInt())), 3 => io.RawStr(), _ => throw new InvalidDataException($"тип поля {t}") };
+                    JsonNode val = t switch { 0 => io.RawInt(), 1 or 2 => Real(BitConverter.Int32BitsToSingle(io.RawInt())), 3 => io.RawStr(), _ => throw new InvalidDataException($"field type {t}") };
                     var e = io.RawCode(); if (lv != 0 || col != 0) k += "@" + lv + (col != 0 ? "." + col : ""); if (t == 2) k += ":u";
                     if (end is not null && end != e || set.ContainsKey(k)) odd = true; end ??= e;
                     if (!odd) set[k] = val.DeepClone(); mods.Add((JsonNode)new JsonArray(k, val, e));
@@ -157,15 +157,15 @@ public static class Codecs
         if (k.Length > 5 && k[4] == '@') { var p = k[5..].Split('.'); lv = int.Parse(p[0]); if (p.Length > 1) col = int.Parse(p[1]); k = k[..4]; }
         bool str = v.GetValueKind() == JsonValueKind.String; var raw = v.ToJsonString();
         int t = unreal ? 2 : str && !raw.StartsWith("\"bits:") ? 3 : str || raw.IndexOfAny(['.', 'E', 'e']) >= 0 ? 1 : 0;
-        io.RawCode(k); io.RawInt(t); if (levels) { io.RawInt(lv); io.RawInt(col); } else if (lv != 0 || col != 0) throw new InvalidDataException($"{key}: у этого вида объектов нет уровней");
+        io.RawCode(k); io.RawInt(t); if (levels) { io.RawInt(lv); io.RawInt(col); } else if (lv != 0 || col != 0) throw new InvalidDataException($"{key}: objects of this kind have no levels");
         if (t == 0) io.RawInt(v.GetValue<int>()); else if (t == 3) io.RawStr(v.GetValue<string>()); else io.RawInt(BitConverter.SingleToInt32Bits(BinJson.ToFloat(v, key)));
         io.RawCode(end);
     }
 
-    /// <summary>war3map.wct: тексты триггеров в порядке дерева.</summary>
+    /// <summary>war3map.wct: trigger texts in tree order.</summary>
     public static void TriggerText(BinJson io, JsonObject o)
     {
-        int v = io.Int(o, "version"); if (v is not (0 or 1)) throw new InvalidDataException($"wct версии {v}");
+        int v = io.Int(o, "version"); if (v is not (0 or 1)) throw new InvalidDataException($"wct version {v}");
         if (v == 1) { io.Str(o, "comment", ""); Text(io, o); }
         io.List(o, "texts", t => Text(io, t), true);
     }

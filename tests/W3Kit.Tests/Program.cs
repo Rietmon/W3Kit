@@ -1,9 +1,9 @@
-// Корпусная проверка кодеков: байты -> JSON-текст -> байты.
-// dotnet run -c Release --project tests/W3Kit.Tests -- [projects] <папка игры> [ещё карты...]
-// projects - весь путь через папку проекта вместо кодеков. edits - пачка правок на каждой карте.
-// new - карты с нуля на всех тайлсетах.
-// render - схема каждой карты и сцена каждой двадцатой.
-// projects:1/4, edits:1/8 - только часть карт.
+// Corpus check of the codecs: bytes -> JSON text -> bytes.
+// dotnet run -c Release --project tests/W3Kit.Tests -- [projects] <game folder> [more maps...]
+// projects - the whole path through a project folder instead of codecs. edits is a batch of edits on every map.
+// new - maps from scratch on all tilesets.
+// render - a scheme of every map and a scene of every twentieth.
+// projects:1/4, edits:1/8 - only a part of the maps.
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -25,16 +25,16 @@ Parallel.ForEach(maps, new ParallelOptions { MaxDegreeOfParallelism = 6 }, f =>
 {
     var n = Path.GetFileName(f); bool stock = !f.Contains("Download") && !args.Skip(1).Contains(f);
     void Add(string k, string o) => res.Add((k, stock, o, n));
-    Mpq a; try { a = Mpq.Open(f); } catch (Exception e) { Add("открытие", e.Message); return; }
-    Add("открытие", "OK");
-    byte[]? R(string x) { try { return a.Read(x); } catch (Exception e) { Add("распаковка", x + ": " + e.Message); return null; } }
-    var i = R("war3map.w3i"); int v = i is { Length: > 4 } ? BitConverter.ToInt32(i) : 0; if (v is 0 or > 25) { Add("не 1.27b", "OK"); return; }
-    void T(string file, Func<byte[], byte[]> rt) { if (R(file) is not { } d) return; if (d.Length == 0) { Add("пустой " + file, "OK"); return; } try { Add(file, rt(d).AsSpan().SequenceEqual(d) ? "OK" : "отличается"); } catch (Exception e) { Add(file, e.GetType().Name + ": " + e.Message); } }
+    Mpq a; try { a = Mpq.Open(f); } catch (Exception e) { Add("opening", e.Message); return; }
+    Add("opening", "OK");
+    byte[]? R(string x) { try { return a.Read(x); } catch (Exception e) { Add("unpacking", x + ": " + e.Message); return null; } }
+    var i = R("war3map.w3i"); int v = i is { Length: > 4 } ? BitConverter.ToInt32(i) : 0; if (v is 0 or > 25) { Add("not 1.27b", "OK"); return; }
+    void T(string file, Func<byte[], byte[]> rt) { if (R(file) is not { } d) return; if (d.Length == 0) { Add("empty " + file, "OK"); return; } try { Add(file, rt(d).AsSpan().SequenceEqual(d) ? "OK" : "differs"); } catch (Exception e) { Add(file, e.GetType().Name + ": " + e.Message); } }
     void J(string file, Action<BinJson, JsonObject> c) => T(file, d => BinJson.Encode(BinJson.Parse(BinJson.Format(BinJson.Decode(d, c))), c));
     J("war3map.w3i", Codecs.Info); J("war3map.doo", Codecs.Doodads(false)); J("war3mapUnits.doo", Codecs.Units(false)); J("war3map.w3r", Codecs.Regions); J("war3map.w3c", Codecs.Cameras(false)); J("war3map.w3s", Codecs.Sounds);
     J("war3map.imp", Codecs.Imports); J("war3map.mmp", Codecs.Icons); foreach (var c in "utbh") J("war3map.w3" + c, Codecs.Objects(false)); foreach (var c in "adq") J("war3map.w3" + c, Codecs.Objects(true));
     J("war3map.wct", Codecs.TriggerText); T("war3map.w3e", d => Terrain.Read(d).Write());
-    T("war3map.wtg", d => { var (t, g) = Wtg.Decode(d, fn); if (g.Count > 0) Add("wtg: подобрано", "OK " + string.Join(",", g.Take(6))); return BinJson.Encode(BinJson.Parse(BinJson.Format(t)), Wtg.Format); });
+    T("war3map.wtg", d => { var (t, g) = Wtg.Decode(d, fn); if (g.Count > 0) Add("wtg: inferred", "OK " + string.Join(",", g.Take(6))); return BinJson.Encode(BinJson.Parse(BinJson.Format(t)), Wtg.Format); });
     try
     {
         var names = W3Kit.Project.MapFiles.Names(a, []).Concat(W3Kit.Project.MapFiles.Service).ToList(); var add = new byte[9000]; new Random(1).NextBytes(add); var b = Mpq.Open(a.Rebuild(new Dictionary<string, byte[]?> { ["w3kit\\t.bin"] = add, ["war3map.w3i"] = i!.Append((byte)7).ToArray(), ["war3map.shd"] = null }, names));
@@ -43,9 +43,9 @@ Parallel.ForEach(maps, new ParallelOptions { MaxDegreeOfParallelism = 6 }, f =>
         var many = Enumerable.Range(0, 300).ToDictionary(k => $"w3kit\\many{k}.bin", k => (byte[]?)BitConverter.GetBytes(k)); var big = Mpq.Open(b.Rebuild(many, names.Append("w3kit\\t.bin").ToList()));
         ok &= many.All(m => big.Read(m.Key)!.AsSpan().SequenceEqual(m.Value)) && !big.Has("war3map.shd") && !big.Has("w3kit\\none.bin") && big.Read("war3map.w3i")!.Length == i!.Length + 1;
         foreach (var x in new[] { "war3map.w3e", "war3map.j", "scripts\\war3map.j", "war3map.doo", "(listfile)" }) if (R(x) is { } p) ok &= big.Read(x)!.AsSpan().SequenceEqual(p);
-        Add("пересборка", ok ? "OK" : "потери");
+        Add("rebuild", ok ? "OK" : "losses");
     }
-    catch (Exception e) { Add("пересборка", e.GetType().Name + ": " + e.Message); }
+    catch (Exception e) { Add("rebuild", e.GetType().Name + ": " + e.Message); }
 });
 int fail = 0;
 foreach (var g in res.GroupBy(r => r.Key).OrderBy(g => g.Key))
@@ -54,4 +54,4 @@ foreach (var g in res.GroupBy(r => r.Key).OrderBy(g => g.Key))
     foreach (var b in g.Where(r => !r.Out.StartsWith("OK") || g.Key.StartsWith("wtg:")).OrderBy(r => r.Out).Take(30)) { Console.WriteLine($"     {b.Map}: {b.Out}"); }
     fail += g.Count(r => r.Stock && !r.Out.StartsWith("OK"));
 }
-Console.WriteLine($"карт {maps.Count}, {clock.Elapsed.TotalSeconds:F1} с, отказов на стандартных: {fail}"); return fail == 0 ? 0 : 1;
+Console.WriteLine($"maps {maps.Count}, {clock.Elapsed.TotalSeconds:F1} s, failures on stock maps: {fail}"); return fail == 0 ? 0 : 1;

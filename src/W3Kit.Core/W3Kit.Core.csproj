@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><RootNamespace>W3Kit</RootNamespace><AllowUnsafeBlocks>true</AllowUnsafeBlocks><!-- Рисование и клиент игры только под Windows --><NoWarn>$(NoWarn);CA1416</NoWarn></PropertyGroup>
+  <PropertyGroup><RootNamespace>W3Kit</RootNamespace><AllowUnsafeBlocks>true</AllowUnsafeBlocks><!-- Drawing and the game client exist only on Windows --><NoWarn>$(NoWarn);CA1416</NoWarn></PropertyGroup>
   <ItemGroup><PackageReference Include="War3Net.IO.Compression" Version="7.0.0" /><PackageReference Include="System.Drawing.Common" Version="8.0.34" /></ItemGroup>
   <ItemGroup><EmbeddedResource Include="Render/web/*.js;Render/web/*.html" LogicalName="web.%(Filename)%(Extension)" /></ItemGroup>
 </Project>

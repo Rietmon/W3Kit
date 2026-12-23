@@ -30,7 +30,7 @@ function Board_Create takes nothing returns nothing
     set udg_Board = CreateMultiboard()
     call MultiboardSetRowCount(udg_Board, rows)
     call MultiboardSetColumnCount(udg_Board, 2)
-    call MultiboardSetTitleText(udg_Board, "Арена рассвета")
+    call MultiboardSetTitleText(udg_Board, "Dawn Arena")
     call MultiboardSetItemsStyle(udg_Board, true, false)
     loop
         exitwhen row >= rows
@@ -43,9 +43,9 @@ function Board_Create takes nothing returns nothing
         set row = row + 1
     endloop
     set m = null
-    call Board_Cell(0, 0, "|cffffcc00Волна|r")
-    call Board_Cell(1, 0, "|cffff8080Врагов осталось|r")
-    call Board_Cell(2, 0, "|cff80c0ffОбелиск|r")
+    call Board_Cell(0, 0, "|cffffcc00Wave|r")
+    call Board_Cell(1, 0, "|cffff8080Enemies left|r")
+    call Board_Cell(2, 0, "|cff80c0ffObelisk|r")
     call Board_Update()
     call MultiboardDisplay(udg_Board, true)
 endfunction

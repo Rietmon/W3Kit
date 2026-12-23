@@ -6,7 +6,7 @@ using W3Kit.Project;
 
 namespace W3Kit.Tests;
 
-/// <summary>Весь путь: импорт в папку, поиск, сборка без правок байт в байт, сборка с правками и повторный импорт.</summary>
+/// <summary>The whole path: import into a folder, search, a build without edits byte for byte, a build with edits and a second import.</summary>
 static class ProjectTests
 {
     public static int Run(string game, List<string> maps)
@@ -16,37 +16,37 @@ static class ProjectTests
         void Check(bool c, string what) { if (!c) throw new Exception(what); }
         try
         {
-            foreach (var bad in new[] { @"..\x", @"a\..\..\x", @"C:\x", @"\\srv\x", "con.txt", "a.", " a", "a\\\\b", "a\0b" }) Check(!MapFiles.Safe(bad), "опасное имя прошло: " + bad);
-            Check(MapFiles.Safe(@"war3mapImported\Мой файл (1).mdx"), "обычное имя отвергнуто");
-            var t0 = Wts.Encode(new JsonObject { ["7"] = "а\nб" }, "STRING 7\r\n// к\r\n{\r\nстарый\r\n}\r\n"u8.ToArray()); Check(Wts.Decode(t0)["7"]!.GetValue<string>() == "а\nб" && BinJson.FromBytes(t0).Contains("// к"), "wts: правка");
+            foreach (var bad in new[] { @"..\x", @"a\..\..\x", @"C:\x", @"\\srv\x", "con.txt", "a.", " a", "a\\\\b", "a\0b" }) Check(!MapFiles.Safe(bad), "a dangerous name was accepted: " + bad);
+            Check(MapFiles.Safe(@"war3mapImported\My file (1).mdx"), "an ordinary name was rejected");
+            var t0 = Wts.Encode(new JsonObject { ["7"] = "a\nb" }, "STRING 7\r\n// c\r\n{\r\nold\r\n}\r\n"u8.ToArray()); Check(Wts.Decode(t0)["7"]!.GetValue<string>() == "a\nb" && BinJson.FromBytes(t0).Contains("// c"), "wts: edits");
             Parallel.ForEach(maps.Select((f, i) => (f, i)), new ParallelOptions { MaxDegreeOfParallelism = 6 }, m =>
             {
                 var dir = Path.Combine(root, m.i.ToString()); var n = Path.GetFileName(m.f);
                 try
                 {
                     using var w = new Workspace(game, dir); var s = w.Import(m.f, dir); Interlocked.Add(ref notes, s["notes"]!.AsArray().Count);
-                    var b = w.Build(null); Check(b["identical"]!.GetValue<bool>() && File.ReadAllBytes(b["path"]!.GetValue<string>()).AsSpan().SequenceEqual(File.ReadAllBytes(m.f)), "сборка без правок отличается");
-                    var all = w.Find(null, [], null, 1, 0); Check(all["total"]!.GetValue<int>() > 0, "поиск пуст");
+                    var b = w.Build(null); Check(b["identical"]!.GetValue<bool>() && File.ReadAllBytes(b["path"]!.GetValue<string>()).AsSpan().SequenceEqual(File.ReadAllBytes(m.f)), "a build without edits differs");
+                    var all = w.Find(null, [], null, 1, 0); Check(all["total"]!.GetValue<int>() > 0, "the search is empty");
                     if (w.Find(null, ["objects"], null, 1, 0)["items"]!.AsArray().FirstOrDefault() is { } o) w.Show(o["id"]!.GetValue<string>(), true);
 
                     var p = MapProject.Open(dir); if (p.Json("info.json") is not { } info) { Interlocked.Increment(ref ok); return; }
-                    info["name"] = "Проверка w3kit"; File.WriteAllText(p.At("info.json"), BinJson.Format(info));
+                    info["name"] = "Check w3kit"; File.WriteAllText(p.At("info.json"), BinJson.Format(info));
                     Directory.CreateDirectory(p.At("assets/w3kit")); File.WriteAllBytes(p.At("assets/w3kit/new.bin"), new byte[5000]);
                     if (p.Json("placed/units.json") is { } u && u["units"]!.AsArray().Count > 0) { u["units"]![0]!["x"] = 64.5; File.WriteAllText(p.At("placed/units.json"), BinJson.Format(u)); }
                     var e = w.Build(null); var dir2 = dir + "b"; using var w2 = new Workspace(game, dir2); w2.Import(e["path"]!.GetValue<string>(), dir2); var q = MapProject.Open(dir2);
-                    Check(q.Json("info.json")!["name"]!.GetValue<string>() == "Проверка w3kit", "правка имени потеряна");
-                    using (var back = Mpq.Open(e["path"]!.GetValue<string>())) Check(back.Read(@"w3kit\new.bin")?.Length == 5000, "новый файл потерян");
+                    Check(q.Json("info.json")!["name"]!.GetValue<string>() == "Check w3kit", "the name edit is lost");
+                    using (var back = Mpq.Open(e["path"]!.GetValue<string>())) Check(back.Read(@"w3kit\new.bin")?.Length == 5000, "the new file is lost");
                     foreach (var f in new[] { "placed/units.json", "placed/doodads.json", "objects/units.json", "objects/abilities.json", "strings.json", "terrain/war3map.w3e", "script/war3map.j", "triggers/tree.json" })
-                        if (File.Exists(p.At(f))) Check(File.ReadAllBytes(p.At(f)).AsSpan().SequenceEqual(File.ReadAllBytes(q.At(f))), f + " изменился после пересборки");
+                        if (File.Exists(p.At(f))) Check(File.ReadAllBytes(p.At(f)).AsSpan().SequenceEqual(File.ReadAllBytes(q.At(f))), f + " changed after the rebuild");
                     Interlocked.Increment(ref ok); Interlocked.Increment(ref edited);
                 }
-                catch (UserError x) when (x.Code is "NOT_127" or "BAD_ARCHIVE") { refused.Add(x.Code + (m.f.Contains("Download") ? "" : " СТАНДАРТНАЯ " + n)); }
+                catch (UserError x) when (x.Code is "NOT_127" or "BAD_ARCHIVE") { refused.Add(x.Code + (m.f.Contains("Download") ? "" : " STOCK " + n)); }
                 catch (Exception x) { fails.Add($"{n}: {x.GetType().Name}: {x.Message}\n{x.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("W3Kit"))}"); }
                 finally { foreach (var d in new[] { dir, dir + "b" }) if (Directory.Exists(d)) Directory.Delete(d, true); }
             });
         }
         finally { Directory.Delete(root, true); }
-        Console.WriteLine($"проекты: {ok} из {maps.Count}, с правками {edited}, пометок {notes}, отказано: {string.Join(", ", refused.GroupBy(r => r).Select(g => $"{g.Key} x{g.Count()}"))}, {clock.Elapsed.TotalSeconds:F1} с");
-        foreach (var f in fails.Take(20)) Console.WriteLine("  ОТКАЗ " + f); return fails.Count;
+        Console.WriteLine($"projects: {ok} of {maps.Count}, with edits {edited}, notes {notes}, refused: {string.Join(", ", refused.GroupBy(r => r).Select(g => $"{g.Key} x{g.Count()}"))}, {clock.Elapsed.TotalSeconds:F1} s");
+        foreach (var f in fails.Take(20)) Console.WriteLine("  REFUSAL " + f); return fails.Count;
     }
 }

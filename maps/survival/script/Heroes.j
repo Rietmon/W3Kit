@@ -27,7 +27,7 @@ function Heroes_Click takes nothing returns nothing
         set k = k + 1
     endloop
 endfunction
-// Кто не выбрал сам, получает случайного героя.
+// Anyone who did not choose gets a random hero.
 function Heroes_GiveRest takes nothing returns nothing
     local integer i = 0
     loop
@@ -45,7 +45,7 @@ function Heroes_Offer takes nothing returns nothing
         exitwhen i > 3
         if Arena_IsPlaying(i) then
             set udg_Pick[i] = DialogCreate()
-            call DialogSetMessage(udg_Pick[i], "Выберите героя")
+            call DialogSetMessage(udg_Pick[i], "Choose your hero")
             set k = 0
             loop
                 exitwhen k > 3
@@ -78,18 +78,18 @@ function Heroes_Fallen takes unit u returns nothing
         return
     endif
     set wait = 8 + 2 * GetHeroLevel(u)
-    call Arena_Say("|cffff8080" + GetPlayerName(Player(i)) + ": герой пал.|r Вернётся через " + I2S(wait) + " сек.")
+    call Arena_Say("|cffff8080" + GetPlayerName(Player(i)) + ": the hero has fallen.|r Returns in " + I2S(wait) + " s.")
     call TimerStart(udg_Revive[i], I2R(wait), false, function Heroes_Revive)
 endfunction
 function InitTrig_Heroes takes nothing returns nothing
     set udg_HeroType[0] = 'H001'
-    set udg_HeroName[0] = "Страж рассвета"
+    set udg_HeroName[0] = "Dawn Guardian"
     set udg_HeroType[1] = 'H002'
-    set udg_HeroName[1] = "Чародейка льда"
+    set udg_HeroName[1] = "Ice Enchantress"
     set udg_HeroType[2] = 'O001'
-    set udg_HeroName[2] = "Мастер клинка"
+    set udg_HeroName[2] = "Blade Master"
     set udg_HeroType[3] = 'E001'
-    set udg_HeroName[3] = "Лунная охотница"
+    set udg_HeroName[3] = "Moon Huntress"
     set gg_trg_Heroes = CreateTrigger()
     call TriggerAddAction(gg_trg_Heroes, function Heroes_Click)
 endfunction

@@ -1,4 +1,4 @@
-// Игроки 0-3 - люди, 4 - обелиск, 5 - орда. Слоты заданы в настройках карты.
+// Players 0-3 are people, 4 is the obelisk, 5 is the horde. Slots are set in the map settings.
 function Arena_IsPlaying takes integer i returns boolean
     return GetPlayerSlotState(Player(i)) == PLAYER_SLOT_STATE_PLAYING and GetPlayerController(Player(i)) == MAP_CONTROL_USER
 endfunction

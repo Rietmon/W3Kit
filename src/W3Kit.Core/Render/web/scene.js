@@ -1,4 +1,4 @@
-// Рисует сцену карты или карточку объекта по готовым данным из scene.json. Все решения о том, что где стоит, приняты в C#.
+// Draws a map scene or an object card from the ready data in scene.json. All decisions about what stands where are made in C#.
 const log = [], say = (...a) => { if (log.length < 40) log.push(a.map(x => x && x.stack || (x && typeof x === 'object' ? x.error || x.message || '' : String(x))).join(' ').slice(0, 300)); };
 for (const k of ['log', 'warn', 'error']) console[k] = say;
 const post = (u, b) => fetch(u, { method: 'POST', body: b });
@@ -28,7 +28,7 @@ class Land {
     const n = this.n = new Float32Array(this.z.length), at = (x, y) => this.z[Math.min(Math.max(y, 0), s.height) * this.cols + Math.min(Math.max(x, 0), s.width)];
     for (let y = 0; y <= s.height; y++) for (let x = 0; x <= s.width; x++) n[y * this.cols + x] = light((at(x - 1, y) - at(x + 1, y)) / 256, (at(x, y - 1) - at(x, y + 1)) / 256, 1);
   }
-  // Высота в точке: a - массив высот углов.
+  // Height at a point: a is an array of corner heights.
   height(x, y, a = this.z) {
     const s = this.s, fx = Math.min(Math.max((x - s.x) / 128, 0), this.w - 1e-4), fy = Math.min(Math.max((y - s.y) / 128, 0), this.h - 1e-4), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, q = j * this.cols + i;
     return (a[q] * (1 - u) + a[q + 1] * u) * (1 - v) + (a[q + this.cols] * (1 - u) + a[q + this.cols + 1] * u) * v;
@@ -48,7 +48,7 @@ class Land {
       for (const k of [0, 1, 2, 1, 3, 2]) { const a = k & 1, b = k >> 1, q = (y + b) * this.cols + x + a; out.push(s.x + (x + a) * 128, s.y + (y + b) * 128, this.z[q], cx * cw + (a ? cw - px : px), cy / 4 + (b ? py : 1 / 4 - py), this.n[q], base); }
     }
     by.forEach((f, i) => f.length && this.parts.push({ b: this.buffer(f), n: f.length / 7, t: tex[i] }));
-    // Обрывы и бока рамп: вершины модели едут по высоте земли под ними.
+    // Cliffs and ramp sides: model vertices follow the height of the ground below them.
     const models = {}, cl = s.cliffTextures.map(() => []); await Promise.all([...new Set(s.cliffs.map(c => c[0]))].map(async p => { const r = await fetch(asset(p)); if (r.ok) { const m = new L.parsers.mdlx.Model(); m.load(new Uint8Array(await r.arrayBuffer())); models[p] = m; } }));
     for (const [p, type, x, y, z] of s.cliffs) for (const g of models[p] ? models[p].geosets : []) { const P = g.vertices, N = g.normals, U = g.uvSets[0], out = cl[type] || cl[0]; for (const i of g.faces) { const vx = x + P[i * 3], vy = y + P[i * 3 + 1]; out.push(vx, vy, z + P[i * 3 + 2] + this.height(vx, vy, this.g), U[i * 2], U[i * 2 + 1], light(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]), 1); } }
     this.cliffs = cl.map((f, i) => ({ b: this.buffer(f), n: f.length / 7, t: cliffTex[i] })).filter(c => c.n && c.t);
@@ -115,7 +115,7 @@ async function map(s) {
   for (const q of s.regions || []) { g.strokeStyle = '#6cf'; g.lineWidth = 2; const [a, d, e, f] = q.rect; line(a, d, e, d); line(e, d, e, f); line(e, f, a, f); line(a, f, a, d); const p = G((a + e) / 2, (d + f) / 2); if (inside(p)) text(q.name, p[0] - g.measureText(q.name).width / 2, p[1], '#9df'); }
   const seen = [], boxes = []; let hidden = 0, total = 0;
   for (const x of s.objects) {
-    if (!x.n && x.n !== 0) continue; const p = P([x.x, x.y, x.z]); if (!inside(p)) continue; total++; if (x.lost) say('нет модели: ' + x.m); if (!x.label) continue; seen.push({ n: x.n, id: x.id, name: x.name, x: x.x, y: x.y, px: p.map(Math.round), ...(x.lost || x.stub ? { model: 'нет модели' } : {}) });
+    if (!x.n && x.n !== 0) continue; const p = P([x.x, x.y, x.z]); if (!inside(p)) continue; total++; if (x.lost) say('no model: ' + x.m); if (!x.label) continue; seen.push({ n: x.n, id: x.id, name: x.name, x: x.x, y: x.y, px: p.map(Math.round), ...(x.lost || x.stub ? { model: 'no model' } : {}) });
     if (!s.labels) continue; const T = `${x.name} #${x.n}`; g.font = '600 12px Segoe UI, Arial'; const w = g.measureText(T).width; let y = p[1] + 14, k = 0; while (k < 5 && boxes.some(q => Math.abs(q[1] - y) < 13 && p[0] - w / 2 < q[2] && p[0] + w / 2 > q[0])) { y += 13; k++; } if (k === 5) { hidden++; continue; } boxes.push([p[0] - w / 2, y, p[0] + w / 2]); text(T, p[0] - w / 2, y, x.color || '#fff', 12);
   }
   await save(c, 'image/jpeg'); const inv = cam.inverseViewProjectionMatrix, ray = (x, y) => { const f = z => { const a = [x / W * 2 - 1, 1 - y / Hh * 2, z], q = inv[3] * a[0] + inv[7] * a[1] + inv[11] * z + inv[15]; return [0, 1, 2].map(i => (inv[i] * a[0] + inv[i + 4] * a[1] + inv[i + 8] * z + inv[i + 12]) / q); }, a = f(-1), d = f(1), k = (tz - a[2]) / (d[2] - a[2]); return k > 0 && k <= 1 ? [Math.round(a[0] + (d[0] - a[0]) * k), Math.round(a[1] + (d[1] - a[1]) * k)] : null; };
@@ -123,7 +123,7 @@ async function map(s) {
 }
 
 async function image(p) { if (!p) return null; const r = await fetch(asset(p)); if (!r.ok) return null; const b = await r.arrayBuffer(), u = new Uint8Array(b), c = document.createElement('canvas'); try { let d; if (u[0] === 66 && u[1] === 76) { const i = new L.parsers.blp.Image(); i.load(u); d = i.getMipmap(0); } else { const i = new L.parsers.tga.Image(); i.load(u); d = i.data; } for (let k = 3; k < d.data.length; k += 4) d.data[k] = 255; c.width = d.width; c.height = d.height; c.getContext('2d').putImageData(d, 0, 0); return c; } catch (e) { say(e); return null; } }
-// Текст с цветами игры: |cAARRGGBB, |r, |n.
+// Text with game colors: |cAARRGGBB, |r, |n.
 function rich(g, s, x, y, w, size, lh, dry) {
   g.font = `${size}px Segoe UI, Arial`; let col = '#e8e8e8', X = x; for (const t of s.split(/(\|c[0-9a-fA-F]{8}|\|[rRnN]|\n|\s+)/)) { if (!t) continue; if (/^\|c/i.test(t)) { col = '#' + t.slice(4); continue; } if (/^\|r$/i.test(t)) { col = '#e8e8e8'; continue; } if (/^(\|n|\n)$/i.test(t)) { X = x; y += lh; continue; } const tw = g.measureText(t).width; if (X + tw > x + w && X > x && t.trim()) { X = x; y += lh; } if (!dry) { g.fillStyle = col; g.fillText(t, X, y); } X += tw; } return y + lh;
 }
@@ -141,12 +141,12 @@ async function card(s) {
     if (i) {
       const b = i.getBounds(), sc = s.objects[0].s[0]; let to = [b.x * sc, b.y * sc, b.z * sc], d = Math.max(60, b.r * sc) * 3.2; const px = new Uint8Array(mw * Hh * 4), gl = o.gl, pitch = .3; for (let q = 0; q < 24; q++) { look(); o.v.update(1000 / 24); }
       function look() { cam.perspective(.6, mw / Hh, Math.max(1, d / 100), d * 10); cam.moveToAndFace([to[0], to[1] - d * Math.cos(pitch), to[2] + d * Math.sin(pitch)], to, [0, 0, 1]); }
-      // Модель сама подгоняется под рамку: границы в файлах часто неверные.
+      // The model fits itself into the frame: bounds in the files are often wrong.
       for (let q = 0; q < 6; q++) { look(); o.v.update(0); frame(o, scene); gl.readPixels(0, 0, mw, Hh, gl.RGBA, gl.UNSIGNED_BYTE, px); let x0 = mw, x1 = -1, y0 = Hh, y1 = -1; const r0 = px[0], g0 = px[1], b0 = px[2]; for (let y = 0; y < Hh; y += 2) for (let x = 0; x < mw; x += 2) { const p = (y * mw + x) * 4; if (Math.abs(px[p] - r0) + Math.abs(px[p + 1] - g0) + Math.abs(px[p + 2] - b0) > 24) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
         if (x1 < 0) { bounds = 'empty'; break; } bounds = 'ok'; const u = 2 * d * Math.tan(.3) / Hh, dx = ((x0 + x1) / 2 - mw / 2) * u, dy = ((y0 + y1) / 2 - Hh / 2) * u; to = [to[0] + dx, to[1] + dy * Math.sin(pitch), to[2] + dy * Math.cos(pitch)]; const fill = Math.max((x1 - x0) / mw, (y1 - y0) / Hh); d *= Math.max(.3, Math.min(2, fill >= .97 ? 1.6 : fill / .86)); }
       look(); o.v.update(0); frame(o, scene); g.drawImage(o.c, 0, 0);
-    } else { g.fillStyle = '#f66'; g.font = '16px Segoe UI, Arial'; g.fillText('модель не найдена', 30, 40); }
+    } else { g.fillStyle = '#f66'; g.font = '16px Segoe UI, Arial'; g.fillText('model not found', 30, 40); }
   }
-  paint(false); await save(c, 'image/png'); await post('done', JSON.stringify({ size: [W, Hh], lost: s.objects.filter(x => x.lost).map(x => x.m), ...(bounds === 'empty' ? { note: 'модель ничего не рисует в позе stand' } : {}), icon: !!icon || !k.icon, noIcon: k.icons.filter((i, n) => !small[n] && i.icon).map(i => i.id), log }));
+  paint(false); await save(c, 'image/png'); await post('done', JSON.stringify({ size: [W, Hh], lost: s.objects.filter(x => x.lost).map(x => x.m), ...(bounds === 'empty' ? { note: 'the model draws nothing in pose stand' } : {}), icon: !!icon || !k.icon, noIcon: k.icons.filter((i, n) => !small[n] && i.icon).map(i => i.id), log }));
 }
 fetch('scene.json').then(r => r.json()).then(s => s.card ? card(s) : map(s));

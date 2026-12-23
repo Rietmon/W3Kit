@@ -3,17 +3,17 @@ using W3Kit.Game;
 
 namespace W3Kit.Render;
 
-/// <summary>Модель обрыва или склона рампы. X, Y - правый нижний угол следа, Z - высота нижнего уровня.</summary>
+/// <summary>Model of a cliff or a ramp slope. X, Y is the lower right corner of the footprint, Z is the height of the lower level.</summary>
 public sealed record CliffPiece(string Model, int Type, float X, float Y, float Z);
-/// <summary>Слой земли на тайле. Base - нижний слой с вариацией рисунка, у верхних Cell - маска углов.</summary>
+/// <summary>A ground layer on a tile. Base is the bottom layer with a pattern variation, for the upper ones Cell is a corner mask.</summary>
 public readonly record struct Layer(int Tile, int Texture, int Cell, bool Base);
 
-/// <summary>Из чего складывается видимая земля: слои текстур, обрывы, склоны рамп.</summary>
+/// <summary>What the visible ground is made of: texture layers, cliffs, ramp slopes.</summary>
 public sealed class Relief
 {
     public List<string> Textures { get; } = []; public List<string> CliffTextures { get; } = [];
     public List<Layer> Layers { get; } = []; public List<CliffPiece> Pieces { get; } = [];
-    /// <summary>Модели обрывов, которых нет в игре: на их месте в картинке дыра.</summary>
+    /// <summary>Cliff models that the game does not have: the picture has a hole in their place.</summary>
     public SortedSet<string> Missing { get; } = [];
     public int Ramps { get; private set; }
 
@@ -30,13 +30,13 @@ public sealed class Relief
         foreach (var c in t.Tiles) Textures.Add($@"{terr.Get(c, "dir")}\{terr.Get(c, "file")}.blp"); int blight = Textures.Count; Textures.Add($@"TerrainArt\Blight\{Blights.GetValueOrDefault(t.Tileset, "Lords")}_Blight.blp");
         foreach (var c in t.Cliffs) CliffTextures.Add($@"{types.Get(c, "texDir")}\{types.Get(c, "texFile")}.blp");
         int w = t.Width, h = t.Height; var covered = new bool[w * h]; var cliff = new bool[w * h]; var slab = new bool[w * h];
-        // Тип 15 в старых картах означает второй клифф карты.
+        // Type 15 in old maps means the second cliff of the map.
         int Type(int x, int y) => t.At(x, y).CliffType is var c && c < t.Cliffs.Length ? c : Math.Min(1, t.Cliffs.Length - 1);
         string Dir(int type, string col) => type < 0 ? "Cliffs" : types.Get(t.Cliffs[type], col) is { Length: > 1 } d ? d : col == "rampModelDir" ? "CliffTrans" : "Cliffs";
         bool Uneven(int x, int y) => t.At(x, y).Layer is var l && (t.At(x + 1, y).Layer != l || t.At(x, y + 1).Layer != l || t.At(x + 1, y + 1).Layer != l);
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) cliff[y * w + x] = Uneven(x, y);
 
-        // Бок рампы: одна модель на два тайла, обрыв с перепадом и соседний тайл ниже по склону.
+        // Ramp side: one model for two tiles, the cliff with the step and the next tile down the slope.
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
         {
             if (!t.Steep(x, y)) continue; int type = Type(x, y), low = Low(t, x, y);
@@ -58,7 +58,7 @@ public sealed class Relief
             if (Has($"{name}{v}.mdx")) Pieces.Add(new($"{name}{v}.mdx", Math.Max(0, type), t.OffsetX + (x + 1) * 128, t.OffsetY + y * 128, (low - 2) * 128)); else Missing.Add($"{name}0.mdx");
         }
 
-        // Углы у обрыва и рампы красятся землёй этого клиффа.
+        // Corners at a cliff and a ramp are painted with the ground of that cliff.
         var under = t.Cliffs.Select(c => Array.IndexOf(t.Tiles, types.Get(c, "groundTile"))).ToArray(); var paint = new int[t.Corners.Length];
         for (int y = 0; y <= h; y++) for (int x = 0; x <= w; x++)
         {

@@ -8,24 +8,24 @@ using System.Text.Json.Nodes;
 namespace W3Kit.Render;
 
 /// <summary>
-/// Рисует сцену в невидимом Edge. Страница и файлы игры идут с локального адреса 127.0.0.1 со случайным путём, в сеть ничего не уходит.
+/// Draws the scene in headless Edge. The page and game files come from the local address 127.0.0.1 with a random path, nothing goes to the network.
 /// </summary>
 public static class Browser
 {
     static readonly string[] Paths = [@"Microsoft\Edge\Application\msedge.exe", @"Google\Chrome\Application\chrome.exe"];
     static string Find()
     {
-        if (Environment.GetEnvironmentVariable("W3KIT_BROWSER") is { Length: > 0 } e) return File.Exists(e) ? e : throw new UserError("NO_BROWSER", $"W3KIT_BROWSER: нет файла {e}");
+        if (Environment.GetEnvironmentVariable("W3KIT_BROWSER") is { Length: > 0 } e) return File.Exists(e) ? e : throw new UserError("NO_BROWSER", $"W3KIT_BROWSER: no file {e}");
         foreach (var p in Paths) foreach (var root in new[] { "ProgramFiles(x86)", "ProgramFiles", "LocalAppData" }) if (Environment.GetEnvironmentVariable(root) is { } r && Path.Combine(r, p) is var f && File.Exists(f)) return f;
-        throw new UserError("NO_BROWSER", "для сцены и карточки нужен Edge или Chrome, их нет", "переменная W3KIT_BROWSER: путь к браузеру", "render map работает без браузера");
+        throw new UserError("NO_BROWSER", "the scene and cards need Edge or Chrome, none was found", "variable W3KIT_BROWSER: path to the browser", "render map works without a browser");
     }
     static byte[] Web(string n) { using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("web." + n)!; var b = new byte[s.Length]; s.ReadExactly(b); return b; }
 
-    /// <param name="read">Файл карты или игры по имени.</param>
+    /// <param name="read">A map or game file by name.</param>
     public static (byte[] Image, JsonObject Info, string[] Missing) Shoot(JsonObject scene, Func<string, byte[]?> read, int seconds = 90)
     {
         var r = Try(scene, read, seconds, false); if (r.Info["fatal"] is not null) r = Try(scene, read, seconds, true);
-        if (r.Info["fatal"] is { } f) throw new UserError("RENDER_FAILED", "браузер не нарисовал сцену: " + f, "W3KIT_BROWSER с другим браузером", "render map работает без браузера");
+        if (r.Info["fatal"] is { } f) throw new UserError("RENDER_FAILED", "the browser did not draw the scene: " + f, "W3KIT_BROWSER with another browser", "render map works without a browser");
         return r;
     }
 
@@ -64,7 +64,7 @@ public static class Browser
             foreach (var a in new[] { "--headless=new", "--user-data-dir=" + Path.Combine(tmp, "p"), "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-background-networking", "--disable-sync", "--mute-audio" }) s.ArgumentList.Add(a);
             if (soft) { s.ArgumentList.Add("--use-angle=swiftshader"); s.ArgumentList.Add("--enable-unsafe-swiftshader"); } s.ArgumentList.Add($"http://127.0.0.1:{port}/{token}/");
             p = Process.Start(s)!; p.OutputDataReceived += (_, _) => { }; p.ErrorDataReceived += (_, _) => { }; p.BeginOutputReadLine(); p.BeginErrorReadLine();
-            if (!done.Wait(TimeSpan.FromSeconds(seconds))) info = new() { ["fatal"] = $"нет ответа за {seconds} с" };
+            if (!done.Wait(TimeSpan.FromSeconds(seconds))) info = new() { ["fatal"] = $"no answer in {seconds} s" };
         }
         finally
         {

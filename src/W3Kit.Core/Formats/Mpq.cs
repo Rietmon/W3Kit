@@ -6,9 +6,9 @@ using War3Net.IO.Compression;
 namespace W3Kit.Formats;
 
 /// <summary>
-/// Архив MPQ v1. Читает так же терпимо, как игра: номер версии и размер архива в заголовке не проверяются,
-/// таблицы могут лежать до заголовка, поддельные заголовки пропускаются.
-/// Правка (<see cref="Rebuild"/>) не трогает исходные данные: новое дописывается в конец.
+/// MPQ v1 archive. Reads as tolerantly as the game: the version number and archive size in the header are not checked,
+/// tables may lie before the header, fake headers are skipped.
+/// Editing (<see cref="Rebuild"/>) does not touch the source data: new data is appended to the end.
 /// </summary>
 public sealed class Mpq : IDisposable
 {
@@ -28,21 +28,21 @@ public sealed class Mpq : IDisposable
         _d = data; _start = start;
         _sector = 512 << (U16(start + 14) & 15);
         _hashSize = U32(start + 24) & 0xFFFFF;
-        if (_hashSize == 0 || (_hashSize & (_hashSize - 1)) != 0) throw new InvalidDataException("размер таблицы имён не степень двойки");
+        if (_hashSize == 0 || (_hashSize & (_hashSize - 1)) != 0) throw new InvalidDataException("the hash table size is not a power of two");
         _hash = ReadTable(start + (int)U32(start + 16), _hashSize, "(hash table)");
         _block = ReadTable(start + (int)U32(start + 20), U32(start + 28) & 0xFFFFF, "(block table)");
-        if (_hash.Length == 0 || _block.Length == 0) throw new InvalidDataException("таблицы архива за пределами файла");
+        if (_hash.Length == 0 || _block.Length == 0) throw new InvalidDataException("the archive tables are outside the file");
     }
 
-    /// <summary>Байты архива: в памяти или из файла только для чтения. Потокобезопасно.</summary>
+    /// <summary>Archive bytes: in memory or from a file opened read-only. Thread-safe.</summary>
     sealed class Source(byte[]? mem, Microsoft.Win32.SafeHandles.SafeFileHandle? file) : IDisposable
     {
         public long Length { get; } = mem?.Length ?? RandomAccess.GetLength(file!);
         public byte[] Read(long at, int n)
         {
-            if (at < 0 || n < 0 || at + n > Length) throw new InvalidDataException("данные за пределами архива");
+            if (at < 0 || n < 0 || at + n > Length) throw new InvalidDataException("the data is outside the archive");
             var b = new byte[n]; if (mem is not null) { Array.Copy(mem, at, b, 0, n); return b; }
-            for (int k = 0; k < n;) { int g = RandomAccess.Read(file!, b.AsSpan(k), at + k); if (g == 0) throw new InvalidDataException("файл обрывается"); k += g; }
+            for (int k = 0; k < n;) { int g = RandomAccess.Read(file!, b.AsSpan(k), at + k); if (g == 0) throw new InvalidDataException("the file breaks off"); k += g; }
             return b;
         }
         public void Dispose() => file?.Dispose();
@@ -58,7 +58,7 @@ public sealed class Mpq : IDisposable
 
     static Mpq Open(Source data)
     {
-        Mpq? first = null; string why = "заголовок MPQ не найден";
+        Mpq? first = null; string why = "MPQ header not found";
         for (long o = 0; o + 32 <= data.Length; o += 512)
         {
             if (BitConverter.ToUInt32(data.Read(o, 4)) != 0x1A51504D) continue;
@@ -70,10 +70,10 @@ public sealed class Mpq : IDisposable
             }
             catch (Exception e) when (e is InvalidDataException or ArgumentOutOfRangeException) { why = e.Message; }
         }
-        return first ?? throw new InvalidDataException("архив не открыт: " + why);
+        return first ?? throw new InvalidDataException("the archive was not opened: " + why);
     }
 
-    /// <summary>Пустой архив карты с заголовком HM3W: в него <see cref="Rebuild"/> складывает файлы.</summary>
+    /// <summary>An empty map archive with an HM3W header: <see cref="Rebuild"/> puts files into it.</summary>
     public static byte[] Blank(string name, int flags, int players)
     {
         var m = new MemoryStream(); using var w = new BinaryWriter(m); w.Write("HM3W"u8); w.Write(0); w.Write(Encoding.UTF8.GetBytes(name)); w.Write((byte)0); w.Write(flags); w.Write(players); w.Write(new byte[512 - m.Length]);
@@ -113,7 +113,7 @@ public sealed class Mpq : IDisposable
         return found;
     }
 
-    /// <summary>Записи архива, имена которых нам неизвестны.</summary>
+    /// <summary>Archive entries whose names we do not know.</summary>
     public int CountUnnamed(IEnumerable<string> known)
     {
         var names = known.Select(n => (Hash(n, 1), Hash(n, 2))).ToHashSet(); int c = 0;
@@ -131,14 +131,14 @@ public sealed class Mpq : IDisposable
         long bi = _hash[slot * 4 + 3];
         uint off = _block[bi * 4], csize = _block[bi * 4 + 1], size = _block[bi * 4 + 2], fl = _block[bi * 4 + 3];
         if (size == 0) return [];
-        if (size > MaxFile) throw new InvalidDataException($"{name}: неправдоподобный размер {size}");
+        if (size > MaxFile) throw new InvalidDataException($"{name}: implausible size {size}");
         uint key = 0;
         if ((fl & Encrypted) != 0) { key = Hash(name[(name.LastIndexOfAny(['\\', '/']) + 1)..], 3); if ((fl & FixKey) != 0) key = (key + off) ^ size; }
         long at = _start + (int)off;
         bool packed = (fl & (Compressed | Imploded)) != 0;
         byte[] Part(long o, long len, uint k)
         {
-            if (o < 0 || len < 0 || o + len > _d.Length) throw new InvalidDataException($"{name}: данные за пределами архива");
+            if (o < 0 || len < 0 || o + len > _d.Length) throw new InvalidDataException($"{name}: the data is outside the archive");
             var b = _d.Read(o, (int)len);
             if ((fl & Encrypted) != 0) Decrypt(b, k);
             return b;
@@ -163,7 +163,7 @@ public sealed class Mpq : IDisposable
         if ((fl & (Compressed | Imploded)) == 0 || b.Length >= want) return b;
         if ((fl & Imploded) != 0) return PKLibCompression.Decompress(b, (uint)want);
         int m = b[0]; b = b[1..];
-        if ((m & ~0xDB) != 0) throw new InvalidDataException($"неизвестное сжатие 0x{m:X2}");
+        if ((m & ~0xDB) != 0) throw new InvalidDataException($"unknown compression 0x{m:X2}");
         if ((m & 0x10) != 0) b = BZip2Compression.Decompress(b, (uint)want);
         if ((m & 0x08) != 0) b = PKLibCompression.Decompress(b, (uint)want);
         if ((m & 0x02) != 0) b = Inflate(b, want);
@@ -181,10 +181,10 @@ public sealed class Mpq : IDisposable
     }
 
     /// <summary>
-    /// Новый архив с заменёнными (байты), добавленными и удалёнными (null) файлами.
-    /// Без изменений возвращает исходные байты.
+    /// A new archive with replaced (bytes), added and removed (null) files.
+    /// Returns the source bytes when nothing changed.
     /// </summary>
-    /// <param name="known">Известные имена файлов: нужны, если таблице имён придётся вырасти.</param>
+    /// <param name="known">Known file names: needed if the hash table has to grow.</param>
     public byte[] Rebuild(IReadOnlyDictionary<string, byte[]?> changes, IReadOnlyCollection<string> known)
     {
         var src = _d.Read(0, checked((int)_d.Length));
@@ -203,7 +203,7 @@ public sealed class Mpq : IDisposable
             {
                 int i = (int)(Hash(name, 0) & (size - 1)), k = 0;
                 while (k < n && hash[i * 4 + 3] < Deleted) { k++; i = (i + 1) % n; }
-                if (k == n) throw new InvalidDataException("в архиве нет места для нового файла: таблица имён заполнена");
+                if (k == n) throw new InvalidDataException("there is no room for a new file in the archive: the hash table is full");
                 slot = i; hash[i * 4] = Hash(name, 1); hash[i * 4 + 1] = Hash(name, 2); hash[i * 4 + 2] = 0;
             }
             hash[slot * 4 + 3] = (uint)(block.Count / 4);
@@ -225,12 +225,12 @@ public sealed class Mpq : IDisposable
     }
 
     /// <summary>
-    /// Вдвое большая таблица имён. Место записи зависит от имени. Файлы с известными именами раскладываются заново,
-    /// безымянные кладутся в обе половины. Свободные места помечаются удалёнными: на них поиск не останавливается.
+    /// A hash table twice as large. The place of an entry depends on its name. Files with known names are laid out again,
+    /// unnamed ones go into both halves. Free places are marked as deleted: the search does not stop at them.
     /// </summary>
     static uint[] Grow(uint[] t, IReadOnlyCollection<string> known)
     {
-        if (t.Length / 4 >= 0x80000) throw new InvalidDataException("в архиве нет места для нового файла");
+        if (t.Length / 4 >= 0x80000) throw new InvalidDataException("there is no room for a new file in the archive");
         var r = new uint[t.Length * 2]; t.CopyTo(r, 0); t.CopyTo(r, t.Length);
         var home = new Dictionary<(uint, uint), uint>(); foreach (var k in known) home[(Hash(k, 1), Hash(k, 2))] = Hash(k, 0);
         var again = new List<(uint Home, uint[] Entry)>(); int n = r.Length / 4;

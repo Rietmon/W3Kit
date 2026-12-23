@@ -6,7 +6,7 @@ function Finish_Show takes nothing returns nothing
             if GetWidgetLife(udg_Crystal) > 0.405 then
                 call CustomVictoryBJ(Player(i), true, true)
             else
-                call CustomDefeatBJ(Player(i), "Обелиск разрушен. Волна " + I2S(udg_Wave) + " из 15.")
+                call CustomDefeatBJ(Player(i), "The obelisk is destroyed. Wave " + I2S(udg_Wave) + " of 15.")
             endif
         endif
         set i = i + 1
@@ -30,7 +30,7 @@ function Finish_Death takes nothing returns nothing
         return
     endif
     if u == udg_Crystal then
-        call Finish_Game("|cffff4040Обелиск рассвета разрушен.|r")
+        call Finish_Game("|cffff4040The Dawn Obelisk is destroyed.|r")
     elseif IsUnitInGroup(u, udg_Enemies) then
         call GroupRemoveUnit(udg_Enemies, u)
         set udg_Alive = udg_Alive - 1
@@ -40,7 +40,7 @@ function Finish_Death takes nothing returns nothing
         if udg_Alive == 0 and udg_Fighting then
             set udg_Fighting = false
             if udg_Wave >= 15 then
-                call Finish_Game("|cff80ff80Победа! Арена выстояла.|r")
+                call Finish_Game("|cff80ff80Victory! The arena has held.|r")
             else
                 call Waves_Reward()
                 call Waves_Schedule(25.0)

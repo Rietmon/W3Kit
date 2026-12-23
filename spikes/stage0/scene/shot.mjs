@@ -1,5 +1,5 @@
-// Этап 0: 3D-сцена карты в невидимом Edge, данные прямо из MPQ клиента 1.27b.
-// node shot.mjs <папка игры> <viewer.min.js> <карта> <папка вывода> <префикс> [gpu|soft]
+// Stage 0: a 3D map scene in headless Edge, data comes straight from the client MPQ 1.27b.
+// node shot.mjs <game folder> <viewer.min.js> <map> <output folder> <prefix> [gpu|soft]
 import http from 'http'; import fs from 'fs'; import path from 'path'; import os from 'os'; import { spawn } from 'child_process';
 import { Mpq } from './mpq.mjs';
 const [game, lib, mapFile, out, prefix, mode = 'gpu'] = process.argv.slice(2);
@@ -43,7 +43,7 @@ const srv = http.createServer((q, s) => {
   if (u.pathname === '/') return s.writeHead(200, { 'content-type': 'text/html' }).end(page);
   if (u.pathname === '/lib.js') return s.end(fs.readFileSync(lib));
   if (u.pathname === '/map') return s.end(fs.readFileSync(mapFile));
-  if (u.pathname === '/asset') { const n = u.searchParams.get('p'); const b = find(n, u.searchParams.get('t')); if (b) { served++; return s.end(b); } if (!missing.has(n)) missing.set(n, 'нет'); return s.writeHead(404).end(); }
+  if (u.pathname === '/asset') { const n = u.searchParams.get('p'); const b = find(n, u.searchParams.get('t')); if (b) { served++; return s.end(b); } if (!missing.has(n)) missing.set(n, 'no'); return s.writeHead(404).end(); }
   if (u.pathname === '/shot') return body().then(b => { fs.writeFileSync(path.join(out, `${prefix}-${u.searchParams.get('n')}.png`), Buffer.from(b, 'base64')); s.end(); });
   if (u.pathname === '/done') return body().then(b => { s.end(); finish(JSON.parse(b)); });
   s.writeHead(404).end();

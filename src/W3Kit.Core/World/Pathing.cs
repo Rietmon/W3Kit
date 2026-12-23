@@ -3,14 +3,14 @@ using W3Kit.Game;
 
 namespace W3Kit.World;
 
-/// <summary>Декорация глазами проходимости: где стоит и какой след оставляет.</summary>
+/// <summary>A doodad as pathing sees it: where it stands and what footprint it leaves.</summary>
 public sealed record Footprint(string Texture, double X, double Y, double Angle);
 
-/// <summary>Проходимость (war3map.wpm) из рельефа и следов декораций. Правила сверены со стандартными картами.</summary>
+/// <summary>Pathing (war3map.wpm) from the terrain and doodad footprints. The rules were compared with stock maps.</summary>
 public sealed class Pathing(GameData game)
 {
     public const byte NoWalk = 2, NoFly = 4, NoBuild = 8, Blight = 0x20, Land = 0x40, High = 0x80;
-    /// <summary>С этой глубины пешком не пройти.</summary>
+    /// <summary>From this depth walking is impossible.</summary>
     public const float Deep = 52;
 
     readonly Dictionary<string, (int W, int H, byte[] Bits)?> _tex = new(StringComparer.OrdinalIgnoreCase);
@@ -19,7 +19,7 @@ public sealed class Pathing(GameData game)
         if (_tex.TryGetValue(path, out var t)) return t;
         return _tex[path] = game.Read(path) is { } b ? Tga(b) : null;
     }
-    /// <summary>TGA без сжатия, 24 или 32 бита. Красный - нельзя ходить, зелёный - летать, синий - строить. Строки снизу вверх.</summary>
+    /// <summary>TGA uncompressed, 24 or 32 bit. Red blocks walking, green blocks flying, blue blocks building. Rows from bottom to top.</summary>
     static (int, int, byte[])? Tga(byte[] d)
     {
         if (d.Length < 18 || d[2] != 2 || d[16] is not (24 or 32)) return null;
@@ -31,7 +31,7 @@ public sealed class Pathing(GameData game)
         return (w, h, r);
     }
 
-    /// <summary>Уровень воды относительно нуля берётся из таблицы: у части тайлсетов он свой.</summary>
+    /// <summary>The water level relative to zero comes from the table: some tilesets have their own.</summary>
     public float WaterOffset(char tileset) => float.TryParse(game.Table(@"TerrainArt\Water.slk").Get(tileset + "Sha", "height"), System.Globalization.CultureInfo.InvariantCulture, out var h) ? h * 128 : -89.6f;
 
     public byte[] Compute(Terrain t, IEnumerable<Footprint> objects)
@@ -45,7 +45,7 @@ public sealed class Pathing(GameData game)
         for (int y = 0; y < t.Height; y++) for (int x = 0; x < t.Width; x++)
         {
             int at = y * t.Columns + x; bool steep = t.Steep(x, y), edge = t.Corners[at].MapEdge, wet = depth[at] >= 0 && depth[at + 1] >= 0 && depth[at + t.Columns] >= 0 && depth[at + t.Columns + 1] >= 0;
-            // Четверть тайла целиком решает её угол: тип земли, вода, граница.
+            // A quarter of a tile is decided entirely by its corner: ground type, water, boundary.
             for (int q = 0; q < 4; q++)
             {
                 int n = at + q % 2 + q / 2 * t.Columns; ref var c = ref t.Corners[n]; byte v;

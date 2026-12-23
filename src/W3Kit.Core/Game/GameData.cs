@@ -6,7 +6,7 @@ namespace W3Kit.Game;
 public sealed record Kind(string Name, string Meta, string[] Tables, string NameField, string File);
 public sealed record Field(string Id, string Name, string Slk, int Index, int Repeat, int Data, string Label, string Type, string Category, string Specific, bool Item, bool Unit);
 
-/// <summary>Данные клиента: таблицы, тексты, схемы полей. Поверх можно положить файлы карты.</summary>
+/// <summary>Client data: tables, texts, field schemas. Map files can be laid over it.</summary>
 public sealed class GameData : IDisposable
 {
     public static readonly Kind[] Kinds =
@@ -24,7 +24,7 @@ public sealed class GameData : IDisposable
         .. from r in new[] { "Campaign", "Human", "Orc", "Undead", "NightElf", "Neutral" } from t in new[] { "Unit", "Ability", "Upgrade" } from k in new[] { "Func", "Strings" } select $@"Units\{r}{t}{k}.txt",
         @"Units\CommonAbilityFunc.txt", @"Units\CommonAbilityStrings.txt", @"Units\ItemFunc.txt", @"Units\ItemStrings.txt", @"Units\ItemAbilityFunc.txt", @"Units\ItemAbilityStrings.txt",
     ];
-    /// <summary>Таблицы, которые оптимизаторы карт кладут внутрь карты.</summary>
+    /// <summary>Tables that map optimizers put inside the map.</summary>
     public static IEnumerable<string> TableNames => ProfileFiles.Concat(Kinds.SelectMany(k => k.Tables).Select(TablePath));
     static string TablePath(string t) => t == "DoodadData" ? @"Doodads\Doodads.slk" : $@"Units\{t}.slk";
 
@@ -32,18 +32,18 @@ public sealed class GameData : IDisposable
     readonly Dictionary<string, Slk> _slk = []; Dictionary<string, Dictionary<string, string>>? _profile; Dictionary<string, string>? _we;
     readonly Dictionary<string, List<Field>> _fields = [];
 
-    /// <param name="over">Файлы карты, перекрывающие клиент.</param>
-    /// <param name="set">Набор баланса, см. SetOf.</param>
+    /// <param name="over">Map files that override the client.</param>
+    /// <param name="set">Balance set, see. SetOf.</param>
     public GameData(string dir, Func<string, byte[]?>? over = null, string set = "Custom_V1")
     {
         _over = over; _set = set; Dataset = set;
         foreach (var n in new[] { "War3Patch.mpq", "war3xlocal.mpq", "war3x.mpq", "war3.mpq" })
         {
-            var p = Path.Combine(dir, n); if (!File.Exists(p)) { Dispose(); throw new UserError("NO_GAME", $"в папке игры нет {n}: {dir}"); }
+            var p = Path.Combine(dir, n); if (!File.Exists(p)) { Dispose(); throw new UserError("NO_GAME", $"the game folder has no {n}: {dir}"); }
             _chain.Add(Mpq.Open(p));
         }
     }
-    /// <summary>V0 - Reign of Chaos, V1 - The Frozen Throne. Папки Melee_V1 в клиенте нет: обычная битва TFT - это общая папка Units.</summary>
+    /// <summary>V0 - Reign of Chaos, V1 - The Frozen Throne. The client has no Melee_V1 folder: a TFT melee game uses the common folder Units.</summary>
     public static string SetOf(bool roc, bool melee) => (melee ? "Melee_V" : "Custom_V") + (roc ? 0 : 1);
     public string Dataset { get; }
     public void Dispose() { foreach (var a in _chain.Concat(_sets.Values.SelectMany(x => x))) a.Dispose(); }
@@ -55,7 +55,7 @@ public sealed class GameData : IDisposable
         foreach (var a in _chain) if (a.Has(name)) return a.Read(name);
         return null;
     }
-    /// <summary>Файл с учётом тайлсета: свои деревья, обрывы и вода лежат в отдельном архиве внутри архива игры.</summary>
+    /// <summary>A file with the tileset taken into account: its trees, cliffs and water lie in a separate archive inside the game archive.</summary>
     public byte[]? Read(string name, char tileset)
     {
         if (_over?.Invoke(name) is { } o) return o; if (!_sets.TryGetValue(tileset, out var l)) { _sets[tileset] = l = []; foreach (var a in _chain) if (a.Has(tileset + ".mpq") && a.Read(tileset + ".mpq") is { } b) l.Add(Mpq.Open(b)); }
@@ -88,7 +88,7 @@ public sealed class GameData : IDisposable
         }
     }
 
-    /// <summary>Подпись WESTRING_* на языке клиента.</summary>
+    /// <summary>WESTRING_* label in the client language.</summary>
     public string Label(string key)
     {
         if (!key.StartsWith("WESTRING")) return key;
@@ -101,7 +101,7 @@ public sealed class GameData : IDisposable
         return key;
     }
 
-    public static Kind KindOf(string n) => Kinds.FirstOrDefault(k => k.Name == n || k.File == n) ?? throw new UserError("UNKNOWN_KIND", $"нет вида объектов {n}", Kinds.Select(k => k.Name).ToArray());
+    public static Kind KindOf(string n) => Kinds.FirstOrDefault(k => k.Name == n || k.File == n) ?? throw new UserError("UNKNOWN_KIND", $"no object kind {n}", Kinds.Select(k => k.Name).ToArray());
 
     public List<Field> Fields(Kind k)
     {
@@ -121,7 +121,7 @@ public sealed class GameData : IDisposable
     public bool Has(Kind k, string id) => Table(k.Tables[0]).Has(id);
     public int Levels(Kind k, string id) => k.Name is "ability" or "upgrade" && int.TryParse(Table(k.Tables[0]).Get(id, k.Name == "ability" ? "levels" : "maxlevel"), out int n) ? Math.Max(1, n) : 1;
 
-    /// <summary>Значение поля у объекта клиента. level с 1, у полей без уровней не используется.</summary>
+    /// <summary>Field value of a client object. level starts from 1, fields without levels ignore it.</summary>
     public string? Value(Kind k, string id, Field f, int level = 1)
     {
         if (f.Slk == "Profile")
@@ -134,7 +134,7 @@ public sealed class GameData : IDisposable
         }
         var col = f.Data > 0 ? $"Data{(char)('A' + f.Data - 1)}{level}" : f.Repeat > 0 ? k.Name == "doodad" ? $"{f.Name}{level:D2}" : k.Name == "ability" ? f.Name + level : f.Name : f.Name;
         var t = k.Tables.Contains(f.Slk) ? f.Slk : k.Tables[0]; var r = Table(t).Get(id, col);
-        // В таблице 4 уровня, дальше игра повторяет последний.
+        // The table has 4 levels, after that the game repeats the last one.
         if (r is null && level > 4 && k.Name == "ability") return Value(k, id, f, 4);
         return r?.Trim() is null or "-" or "_" ? null : r;
     }

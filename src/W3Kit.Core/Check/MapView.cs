@@ -6,7 +6,7 @@ using W3Kit.Project;
 
 namespace W3Kit.Check;
 
-/// <summary>Карта глазами проверок: проект с правками или исходный архив.</summary>
+/// <summary>The map as the checks see it: a project with edits or the source archive.</summary>
 public sealed record MapView(Func<string, JsonObject?> Json, Func<string?> Script, Func<string, byte[]?> Terrain, Func<string, bool> HasFile, Func<string, byte[]?> Read)
 {
     public static MapView Of(Staging st, string? script, Mpq source)

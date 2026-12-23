@@ -2,20 +2,20 @@ using System.Text;
 
 namespace W3Kit.Formats;
 
-/// <summary>Модель MDX: состав для проверок и сборка неподвижной модели из сетки.</summary>
+/// <summary>An MDX model: contents for checks and building a static model from a mesh.</summary>
 public sealed class Mdx
 {
     public int Version; public string Name = ""; public List<string> Animations = [], Textures = [], Attached = []; public int Geosets, Vertices, Faces, Bones, Cameras; public float[] Min = new float[3], Max = new float[3];
 
     public static Mdx Read(byte[] d)
     {
-        if (d.Length < 12 || !d.AsSpan(0, 4).SequenceEqual("MDLX"u8)) throw new InvalidDataException(d.Length > 8 && Encoding.Latin1.GetString(d, 0, Math.Min(d.Length, 400)).Contains("Version {") ? "это текстовый MDL, нужен двоичный MDX" : "это не модель MDX");
+        if (d.Length < 12 || !d.AsSpan(0, 4).SequenceEqual("MDLX"u8)) throw new InvalidDataException(d.Length > 8 && Encoding.Latin1.GetString(d, 0, Math.Min(d.Length, 400)).Contains("Version {") ? "this is a text MDL, a binary one is required: MDX" : "this is not a model of type MDX");
         var m = new Mdx(); using var r = new BinaryReader(new MemoryStream(d)); r.BaseStream.Position = 4; string S(int n) { var s = Encoding.UTF8.GetString(r.ReadBytes(n)); int z = s.IndexOf('\0'); return z < 0 ? s : s[..z]; }
         try
         {
             while (r.BaseStream.Position + 8 <= d.Length)
             {
-                var tag = Encoding.Latin1.GetString(r.ReadBytes(4)); long n = r.ReadUInt32(), at = r.BaseStream.Position, end = at + n; if (end > d.Length) throw new InvalidDataException($"модель обрывается в блоке {tag}");
+                var tag = Encoding.Latin1.GetString(r.ReadBytes(4)); long n = r.ReadUInt32(), at = r.BaseStream.Position, end = at + n; if (end > d.Length) throw new InvalidDataException($"the model breaks off in block {tag}");
                 switch (tag)
                 {
                     case "VERS": m.Version = r.ReadInt32(); break;
@@ -29,7 +29,7 @@ public sealed class Mdx
                         for (long p = at; p < end;)
                         {
                             r.BaseStream.Position = p; long s = Step(r.ReadUInt32()); m.Geosets++;
-                            for (int k = 0; k < 5 && r.BaseStream.Position < p + s; k++) { var t = Encoding.Latin1.GetString(r.ReadBytes(4)); int c = r.ReadInt32(); if (c < 0) throw new InvalidDataException("сетка модели повреждена"); if (t == "VRTX") m.Vertices += c; if (t == "PVTX") m.Faces += c / 3; r.BaseStream.Position += (long)c * (t is "VRTX" or "NRMS" ? 12 : t == "PVTX" ? 2 : 4); }
+                            for (int k = 0; k < 5 && r.BaseStream.Position < p + s; k++) { var t = Encoding.Latin1.GetString(r.ReadBytes(4)); int c = r.ReadInt32(); if (c < 0) throw new InvalidDataException("the model mesh is damaged"); if (t == "VRTX") m.Vertices += c; if (t == "PVTX") m.Faces += c / 3; r.BaseStream.Position += (long)c * (t is "VRTX" or "NRMS" ? 12 : t == "PVTX" ? 2 : 4); }
                             p += s;
                         }
                         break;
@@ -37,20 +37,20 @@ public sealed class Mdx
                 r.BaseStream.Position = end;
             }
         }
-        catch (EndOfStreamException) { throw new InvalidDataException("модель обрывается"); }
-        if (m.Version == 0) throw new InvalidDataException("в модели нет версии"); return m;
-        static long Step(uint n) => n >= 4 ? n : throw new InvalidDataException("блок модели нулевой длины");
+        catch (EndOfStreamException) { throw new InvalidDataException("the model breaks off"); }
+        if (m.Version == 0) throw new InvalidDataException("the model has no version"); return m;
+        static long Step(uint n) => n >= 4 ? n : throw new InvalidDataException("zero-length model block");
     }
 
-    /// <param name="Texture">Путь текстуры в карте; null - цвет игрока.</param>
+    /// <param name="Texture">Texture path in the map; null means the player color.</param>
     public sealed record Part(string? Texture, bool Alpha, List<float[]> Points, List<float[]> Normals, List<float[]> Uv, List<ushort> Index);
 
-    /// <summary>Неподвижная модель: Stand и Death (уходит под землю), точки Origin, Chest и Overhead, область для выбора мышью.</summary>
+    /// <summary>A static model: Stand and Death (sinks into the ground), points Origin, Chest and Overhead, an area for mouse selection.</summary>
     public static byte[] Build(string name, List<Part> parts)
     {
         float[] lo = [.. Enumerable.Range(0, 3).Select(i => parts.Min(p => p.Points.Min(v => v[i])))], hi = [.. Enumerable.Range(0, 3).Select(i => parts.Max(p => p.Points.Max(v => v[i])))]; float radius = parts.Max(p => p.Points.Max(v => MathF.Sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])));
         var file = new MemoryStream(); using var w = new BinaryWriter(file); w.Write("MDLX"u8);
-        void Text(string s, int n) { var b = new byte[n]; var t = Encoding.UTF8.GetBytes(s); if (t.Length >= n) throw new InvalidDataException($"имя длиннее {n - 1} байт: {s}"); t.CopyTo(b, 0); w.Write(b); }
+        void Text(string s, int n) { var b = new byte[n]; var t = Encoding.UTF8.GetBytes(s); if (t.Length >= n) throw new InvalidDataException($"the name is longer than {n - 1} bytes: {s}"); t.CopyTo(b, 0); w.Write(b); }
         void Vec(float[] v) { foreach (var x in v) w.Write(x); } void Extent() { w.Write(radius); Vec(lo); Vec(hi); }
         void Sized(Action body, bool self) { long at = file.Position; w.Write(0); body(); long end = file.Position; file.Position = at; w.Write((int)(end - at - (self ? 0 : 4))); file.Position = end; }
         void Chunk(string tag, Action body) { w.Write(Encoding.Latin1.GetBytes(tag)); Sized(body, false); }
@@ -71,7 +71,7 @@ public sealed class Mdx
         Chunk("BONE", () => { Node("Root", 256, () => { w.Write("KGTR"u8); w.Write(4); w.Write(1); w.Write(-1); foreach (var (f, z) in new[] { (0, 0f), (1000, 0f), (1100, 0f), (3100, -hi[2] - 10) }) { w.Write(f); Vec([0, 0, z]); } }); w.Write(parts.Count == 1 ? 0 : -1); w.Write(-1); });
         (string, float)[] points = [("Origin Ref", 0), ("Chest Ref", hi[2] * .6f), ("Overhead Ref", hi[2] + 20)];
         Chunk("ATCH", () => { for (int i = 0; i < points.Length; i++) { int t = i; Sized(() => { Node(points[t].Item1, 2048); Text("", 260); w.Write(t); }, true); } });
-        // Камера портрета: без неё в окне портрета пусто. Модель смотрит по оси X.
+        // Portrait camera: without it the portrait window is empty. The model faces along axis X.
         float mid = hi[2] * .55f, far = MathF.Max(hi[2], MathF.Max(hi[1] - lo[1], hi[0] - lo[0])) * 1.6f + hi[0]; Chunk("CAMS", () => Sized(() => { Text("Portrait", 80); Vec([far, 0, mid + hi[2] * .15f]); w.Write(.7f); w.Write(far * 10); w.Write(8f); Vec([0, 0, mid]); }, true));
         Chunk("CLID", () => { Node("Collision", 8192); w.Write(0); Vec(lo); Vec(hi); });
         Chunk("PIVT", () => { Vec([0, 0, 0]); foreach (var p in points) Vec([0, 0, p.Item2]); Vec([0, 0, 0]); });

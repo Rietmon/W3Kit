@@ -11,10 +11,10 @@ namespace W3Kit.Render;
 
 public enum Mark { Unit, Building, Item, Start, Tree, Gate, Doodad }
 public sealed record Placed(Mark Kind, int N, string Id, string Name, double X, double Y, double Angle, double Size, int Owner);
-/// <summary>Что изменилось: углы рельефа и объекты. From - прежнее место.</summary>
+/// <summary>What changed: terrain corners and objects. From is the previous place.</summary>
 public sealed record Change(Placed What, string Kind, (double X, double Y)? From);
 
-/// <summary>Схема карты сверху. Рисуется без браузера, север сверху.</summary>
+/// <summary>Top-down map scheme. Drawn without a browser, north is up.</summary>
 public sealed class Plan
 {
     const int Left = 58, Top = 10, Right = 14, Bottom = 50;
@@ -42,7 +42,7 @@ public sealed class Plan
             for (double y = Math.Ceiling(_r[1] / Grid) * Grid; y <= _r[3]; y += Grid) { var p = At(_r[0], y); g.DrawLine(y == 0 ? axis : pen, Left, p.Y, plot.Right, p.Y); var s = y.ToString(CultureInfo.InvariantCulture); g.DrawString(s, small, Brushes.Gainsboro, Left - 3 - g.MeasureString(s, small).Width, p.Y - 7); }
         }
         g.SetClip(plot);
-        // Уровень клиффа числом посреди клеток, если уровней несколько.
+        // The cliff level as a number in the middle of cells if there are several levels.
         if (t.Corners.Select(c => c.Layer).Distinct().Count() > 1)
         {
             using var dim = new SolidBrush(Color.FromArgb(150, 255, 255, 255)); double step = Math.Max(256, 90 / _k);
@@ -66,12 +66,12 @@ public sealed class Plan
         }
         if (labels)
         {
-            foreach (var o in list.Where(o => o.Kind <= Mark.Start).OrderByDescending(o => o.Kind == Mark.Start).ThenByDescending(o => o.Kind == Mark.Building)) { var p = At(o.X, o.Y); if (plot.Contains(p)) Label(o.Kind == Mark.Start ? $"старт {o.Owner + 1}" : $"{o.Name} #{o.N}", p, o.Kind == Mark.Item ? Color.Gold : Color.White, Radius(o) + 2); }
+            foreach (var o in list.Where(o => o.Kind <= Mark.Start).OrderByDescending(o => o.Kind == Mark.Start).ThenByDescending(o => o.Kind == Mark.Building)) { var p = At(o.X, o.Y); if (plot.Contains(p)) Label(o.Kind == Mark.Start ? $"start {o.Owner + 1}" : $"{o.Name} #{o.N}", p, o.Kind == Mark.Item ? Color.Gold : Color.White, Radius(o) + 2); }
             foreach (var (n, r) in regions) { var p = At(Math.Max(r[0], _r[0]), Math.Min(r[3], _r[3])); if (r[2] > _r[0] && r[0] < _r[2] && r[3] > _r[1] && r[1] < _r[3]) Label(n, new(p.X, p.Y + 10), Color.FromArgb(150, 220, 255), 3); }
         }
         g.ResetClip(); float lx = Left; void Key(Color c, string s) { using var b = new SolidBrush(c); g.FillRectangle(b, lx, Height - 21, 11, 11); g.DrawRectangle(Pens.Black, lx, Height - 21, 11, 11); g.DrawString(s, small, Brushes.Gainsboro, lx + 14, Height - 23); lx += 24 + g.MeasureString(s, small).Width; }
-        Key(Color.FromArgb(45, 35, 30), "обрыв"); Key(Color.Orange, "рампа"); Key(Color.FromArgb(90, 160, 215), "брод"); Key(Color.FromArgb(25, 60, 150), "глубоко"); Key(Color.FromArgb(20, 85, 30), "деревья"); if (pathing is not null) { Key(Color.FromArgb(225, 50, 50), "не пройти"); Key(Color.FromArgb(230, 200, 60), "не строить"); }
-        if (changes is not null) { Key(Color.Magenta, "рельеф изменён"); Key(Color.Lime, "добавлено"); Key(Color.Orange, "сдвинуто"); Key(Color.Red, "убрано"); }
+        Key(Color.FromArgb(45, 35, 30), "cliff"); Key(Color.Orange, "ramp"); Key(Color.FromArgb(90, 160, 215), "shallow"); Key(Color.FromArgb(25, 60, 150), "deep"); Key(Color.FromArgb(20, 85, 30), "trees"); if (pathing is not null) { Key(Color.FromArgb(225, 50, 50), "no walking"); Key(Color.FromArgb(230, 200, 60), "no building"); }
+        if (changes is not null) { Key(Color.Magenta, "terrain changed"); Key(Color.Lime, "added"); Key(Color.Orange, "moved"); Key(Color.Red, "removed"); }
         var m = new MemoryStream(); bmp.Save(m, ImageFormat.Png); return m.ToArray();
     }
 
@@ -108,7 +108,7 @@ public sealed class Plan
                     double x = _r[0] + (px + .5) / _k, y = _r[3] - (py + .5) / _k; if (!t.Inside(x, y)) { row[px * 4] = row[px * 4 + 1] = row[px * 4 + 2] = 12; continue; }
                     double fx = (x - t.OffsetX) / 128, fy = (y - t.OffsetY) / 128; int ix = Math.Min((int)fx, t.Width - 1), iy = Math.Min((int)fy, t.Height - 1), cx = (int)Math.Round(fx), cy = (int)Math.Round(fy), at = iy * t.Columns + ix; ref var c = ref t.At(cx, cy); double u = fx - ix, v = fy - iy;
                     var (r, g, b) = c.Tile < col.Length ? col[c.Tile] : (90, 90, 70); double gx = (z[at + 1] - z[at]) * (1 - v) + (z[at + t.Columns + 1] - z[at + t.Columns]) * v, gy = (z[at + t.Columns] - z[at]) * (1 - u) + (z[at + t.Columns + 1] - z[at + 1]) * u;
-                    // Свет с северо-запада: так глаз читает возвышение как возвышение.
+                    // Light from the north-west: this way the eye reads high ground as high.
                     double k = Math.Clamp(1.12 + (gx - gy) * .0065, .55, 1.6); r *= k; g *= k; b *= k; bool steep = t.Steep(ix, iy);
                     if (steep) { r = r * .3 + 28; g = g * .3 + 21; b = b * .3 + 17; } else if (Ramp(t, ix, iy) && ((int)((x + y) / Math.Max(24, 6 / _k)) & 1) == 0) { r = r * .4 + 150; g = g * .4 + 98; b *= .4; }
                     if (!steep && (c.HasWater || t.At(ix, iy).HasWater) && t.Depth(fx, fy, off) is > 0 and var d) { double a = d >= Pathing.Deep ? .8 : .6; var (wr, wg, wb) = d >= Pathing.Deep ? (18, 50, 140) : (85, 165, 225); r = r * (1 - a) + wr * a; g = g * (1 - a) + wg * a; b = b * (1 - a) + wb * a; }
