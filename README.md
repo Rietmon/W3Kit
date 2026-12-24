@@ -8,6 +8,14 @@ A Warcraft III map editor for AI agents: a command line tool and an MCP server. 
 - **Works with:** new maps from scratch and existing `.w3x` / `.w3m` maps.
 - **Safe:** the game folder is only read, the source map is never changed, every edit can be undone.
 
+![In-game view of a demo map rendered by w3kit](docs/img/scene.jpg)
+
+| Scheme with coordinates | Object card |
+|---|---|
+| ![Top-down scheme of the map](docs/img/map.png) | ![Card of a custom hero](docs/img/object.png) |
+
+This is what the agent sees: the demo map [Dawn Arena](maps/survival/), drawn by w3kit. Names of standard objects come from the client, here it is a Russian one.
+
 ## What it can do
 | Area | Features |
 |---|---|
@@ -173,4 +181,4 @@ Third-party parts keep their own licenses:
 | [War3Net.IO.Compression](https://github.com/Drake53/War3Net) | MIT | NuGet |
 | System.Drawing.Common | MIT | NuGet |
 
-Maps you make with w3kit are yours, the tool's license does not apply to them. The repository contains no game files. Warcraft III is a trademark of Blizzard Entertainment; this project is not affiliated with Blizzard.
+Maps you make with w3kit are yours, the tool's license does not apply to them. The repository contains no game files; the game art in the screenshots belongs to Blizzard Entertainment. Warcraft III is a trademark of Blizzard Entertainment; this project is not affiliated with Blizzard.
