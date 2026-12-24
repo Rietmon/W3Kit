@@ -119,6 +119,14 @@ public sealed class GameData : IDisposable
 
     public IEnumerable<string> Ids(Kind k) => Table(k.Tables[0]).Ids;
     public bool Has(Kind k, string id) => Table(k.Tables[0]).Has(id);
+    /// <summary>Kinds whose texts and icons the game keeps in one store, by id.</summary>
+    public static bool SharesTexts(Kind k) => k.Name is "unit" or "item" or "ability" or "buff" or "upgrade";
+    ILookup<string, string>? _byName;
+    /// <summary>
+    /// A game id that differs from this one only in letter case. The game counts list values (animations, tips, requirements) ignoring case,
+    /// but reads them by the exact id: with ADEV on the map it finds a list for the stock Adev, gets no string and crashes at the end of loading.
+    /// </summary>
+    public string? Twin(string id) => (_byName ??= Kinds.Where(SharesTexts).SelectMany(Ids).Distinct().ToLookup(x => x, StringComparer.OrdinalIgnoreCase))[id].FirstOrDefault(x => x != id);
     public int Levels(Kind k, string id) => k.Name is "ability" or "upgrade" && int.TryParse(Table(k.Tables[0]).Get(id, k.Name == "ability" ? "levels" : "maxlevel"), out int n) ? Math.Max(1, n) : 1;
 
     /// <summary>Field value of a client object. level starts from 1, fields without levels ignore it.</summary>

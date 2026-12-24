@@ -7,6 +7,8 @@ namespace W3Kit.Formats;
 public sealed class Terrain
 {
     public char Tileset; public int CustomTileset; public string[] Tiles = [], Cliffs = [];
+    /// <summary>The palette holds ground of another tileset. Such a map needs CustomTileset = 1.</summary>
+    public bool HasForeignTiles => Tiles.Any(c => c.Length > 0 && c[0] != Tileset);
     /// <summary>Number of corners: map width and height + 1.</summary>
     public int Columns, Rows; public float OffsetX, OffsetY; public Corner[] Corners = [];
 

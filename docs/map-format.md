@@ -69,7 +69,7 @@ In maps with `w3i` v31+ both `.doo` files have 4 extra bytes of `skinId` after t
 ## 4. Terrain
 
 ### `war3map.w3e`
-Header: `W3E!`, version 11, tileset (char), custom tileset flag (int), number of tiles + `char[4]` codes, number of cliffs + codes, `W+1`, `H+1`, `offsetX`, `offsetY` (float). Then 7 bytes per corner. The file size adds up on 393 of 393 maps.
+Header: `W3E!`, version 11, tileset (char), custom tileset flag (int, 1 if the list has tiles of another tileset), number of tiles + `char[4]` codes, number of cliffs + codes, `W+1`, `H+1`, `offsetX`, `offsetY` (float). Then 7 bytes per corner. The file size adds up on 393 of 393 maps.
 
 | Bytes | Field | Decoding |
 |---|---|---|
@@ -169,6 +169,7 @@ table 2: custom objects
 - Field codes, types, allowed values and SLK columns are described in the client's `*MetaData.slk`. This is the source of truth for the schema, we do not maintain it by hand.
 - `unreal` is a number from 0 to 1. For doodads the "level" field means the variation.
 - A hero code starts with a capital letter (`H000`), an ordinary unit code with a lowercase one.
+- A new code must not differ from an existing one only in letter case. The game counts list values (animations, tips, requirements) ignoring case but reads them by the exact code. A map with its own `ADEV` crashes at the end of loading: the count is found for the stock `Adev`, the string is not.
 - Verified: all five files of `CHS v7.2` parse with this layout to the last byte.
 
 ## 7. Regions, cameras, sounds, imports, strings

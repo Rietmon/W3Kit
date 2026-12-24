@@ -174,6 +174,7 @@ public sealed partial class Editor
             var all = game.Table(@"TerrainArt\Terrain.slk"); if (!all.Has(code)) throw new UserError("NOT_FOUND", $"no ground type {code}", all.Ids.Where(x => x[0] == t.Tileset).ToArray());
             if (t.Tiles.Length >= 16) { var used = t.Corners.Select(c => (int)c.Tile).ToHashSet(); i = Enumerable.Range(0, 16).FirstOrDefault(k => !used.Contains(k), -1); if (i < 0) throw new UserError("PALETTE_FULL", "the map already has 16 ground types, no more are allowed", t.Tiles); t.Tiles[i] = code; }
             else { i = t.Tiles.Length; t.Tiles = [.. t.Tiles, code]; }
+            if (t.HasForeignTiles) t.CustomTileset = 1;
         }
         foreach (var (x, y, _) in Corners(area)) if (part == 1 || Noise.Smooth(x / 5.0, y / 5.0, seed) * .5 + .25 + Noise.At(x, y, seed) * .5 < part) { ref var c = ref t.At(x, y); c.Tile = (byte)i; c.GroundVariation = Variation(x, y); }
         if (game.Table(@"TerrainArt\Terrain.slk") is var s && s.Get(code, "walkable") == "0") Warnings.Add($"{code}: this ground cannot be walked on"); else if (s.Get(code, "buildable") == "0") Warnings.Add($"{code}: this ground cannot be built on");

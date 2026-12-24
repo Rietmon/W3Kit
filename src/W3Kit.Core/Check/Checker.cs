@@ -69,6 +69,7 @@ public sealed class Checker(MapView map, GameData game, string pjass)
         if (map.Terrain("war3map.wpm") is { } p && p.Length != 16 + cells) Bad("TERRAIN", "war3map.wpm", $"size {p.Length}, the terrain needs {16 + cells}");
         if (map.Terrain("war3map.shd") is { } s && s.Length != cells) Bad("TERRAIN", "war3map.shd", $"size {s.Length}, the terrain needs {cells}");
         if (t.Tiles.Length > 16) Bad("TERRAIN", "war3map.w3e", $"ground types {t.Tiles.Length}, more than 16 is not allowed");
+        if (t.HasForeignTiles && t.CustomTileset == 0) Bad("TILESET", "war3map.w3e", "ground of another tileset without the custom tileset flag, World Editor always sets it. Paint any foreign ground again with terrain.tile, it sets the flag");
         var tiles = game.Table(@"TerrainArt\Terrain.slk"); foreach (var c in t.Tiles) if (!tiles.Has(c)) Warn("TILE", "war3map.w3e", $"no ground type {c}");
         if (map.Json("info.json") is { } i)
         {
@@ -92,13 +93,15 @@ public sealed class Checker(MapView map, GameData game, string pjass)
     };
     void Objects()
     {
+        var own = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var k in GameData.Kinds) if (map.Json($"objects/{k.File}.json") is { } o)
         {
             var fields = game.Fields(k).ToDictionary(f => f.Id); var ids = new HashSet<string>();
             foreach (var table in new[] { "changed", "custom" }) foreach (var x in o[table]!.AsArray())
             {
                 string b = x!["base"]!.GetValue<string>(), id = table == "custom" ? x["id"]!.GetValue<string>() : b, at = $"{k.Name} {id}";
-                if (table == "custom" && !ids.Add(id)) Bad("DUPLICATE_ID", at, "id is declared twice"); if (!Known(k.Name, b)) Bad("BASE", at, $"no base {b}");
+                if (table == "custom" && !ids.Add(id)) Bad("DUPLICATE_ID", at, "id is declared twice"); if (table == "custom" && GameData.SharesTexts(k)) { if ((game.Twin(id) ?? (own.TryGetValue(id, out var o2) && o2 != id ? o2 : null)) is { } twin) Bad("ID_CASE", at, $"the id differs from {twin} only in letter case: the game mixes up their data and can crash while loading"); own.TryAdd(id, id); }
+                if (!Known(k.Name, b)) Bad("BASE", at, $"no base {b}");
                 var mods = x["mods"] is JsonArray m ? m.Select(q => (K: q![0]!.GetValue<string>(), V: q[1]!)) : x["set"]!.AsObject().Select(q => (K: q.Key, V: q.Value!));
                 foreach (var (key, v) in mods)
                 {

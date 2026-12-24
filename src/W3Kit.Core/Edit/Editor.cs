@@ -60,6 +60,8 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
     JsonObject? Custom(Kind k, string id) => TableOrNull(k)?["custom"]!.AsArray().FirstOrDefault(x => S(x!, "id") == id)?.AsObject();
     public bool Known(Kind k, string id) => game.Has(k, id) || Custom(k, id) is not null;
     Kind? KindOfId(string id) => GameData.Kinds.FirstOrDefault(k => Known(k, id));
+    /// <summary>An object of the game or of the map whose id differs only in letter case.</summary>
+    string? Twin(string id) => game.Twin(id) ?? GameData.Kinds.Where(GameData.SharesTexts).SelectMany(k => TableOrNull(k)?["custom"]!.AsArray().Select(x => S(x!, "id")) ?? []).FirstOrDefault(x => x != id && x.Equals(id, StringComparison.OrdinalIgnoreCase));
     string BaseOf(Kind k, string id) => Custom(k, id) is { } c ? S(c, "base") : id;
     (Kind K, string Id) Target(OpArgs a)
     {
@@ -77,6 +79,7 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
         {
             if (!Regex.IsMatch(id, "^[A-Za-z0-9]{4}$")) throw new UserError("BAD_ID", $"id {id}: 4 Latin letters or digits are required");
             if (KindOfId(id) is { } busy) throw new UserError("EXISTS", $"id {id} is already taken ({busy.Name})", FreeId(k, b));
+            if (GameData.SharesTexts(k) && Twin(id) is { } twin) throw new UserError("BAD_ID", $"id {id} differs from {twin} only in letter case: the game mixes up their data and can crash while loading", FreeId(k, b));
             if (k.Name == "unit" && char.IsUpper(id[0]) != char.IsUpper(b[0])) throw new UserError("BAD_ID", char.IsUpper(b[0]) ? "a hero id starts with a capital letter, otherwise the game does not treat it as a hero" : "a regular unit id starts with a lowercase letter: with a capital one the game would treat it as a hero", FreeId(k, b));
         }
         var row = new JsonObject { ["base"] = b, ["id"] = id }; if (src?["mods"] is { } m) row["mods"] = m.DeepClone(); else row["set"] = src?["set"]?.DeepClone() ?? new JsonObject(); if (src?["end"] is { } en) row["end"] = en.DeepClone();
@@ -85,7 +88,7 @@ public sealed partial class Editor(Staging st, GameData game, string scriptPath)
     string FreeId(Kind k, string b)
     {
         char p = k.Name switch { "unit" => b[0], "item" => 'I', "ability" => 'A', "buff" => 'B', "upgrade" => 'R', "destructable" => 'B', _ => 'D' }; const string d = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        for (int i = 0; i < 36 * 36 * 36; i++) { var id = $"{p}{d[i / 1296]}{d[i / 36 % 36]}{d[i % 36]}"; if (KindOfId(id) is null) return id; }
+        for (int i = 0; i < 36 * 36 * 36; i++) { var id = $"{p}{d[i / 1296]}{d[i / 36 % 36]}{d[i % 36]}"; if (KindOfId(id) is null && Twin(id) is null) return id; }
         throw new UserError("NO_ID", "there are no free ids left");
     }
     void ObjectSet(OpArgs a) { var (k, id) = Target(a); var set = a.Obj("set") ?? throw new UserError("MISSING", "missing parameter set"); var row = Row(k, id); Set(k, id, row, set); if (Custom(k, id) is not null) Tips(k, id, row, BaseOf(k, id), set); }
