@@ -1,9 +1,13 @@
+// The scoreboard in the corner: wave, enemies left, obelisk health, kills of every player.
+
+// Writes text into one cell.
 function Board_Cell takes integer row, integer column, string s returns nothing
     local multiboarditem m = MultiboardGetItem(udg_Board, row, column)
     call MultiboardSetItemValue(m, s)
     call MultiboardReleaseItem(m)
     set m = null
 endfunction
+
 function Board_Update takes nothing returns nothing
     local integer i = 0
     local integer row = 3
@@ -23,6 +27,8 @@ function Board_Update takes nothing returns nothing
         set i = i + 1
     endloop
 endfunction
+
+// Three common rows, then one row per player.
 function Board_Create takes nothing returns nothing
     local integer row = 0
     local integer rows = 3 + Arena_Players()
@@ -49,6 +55,7 @@ function Board_Create takes nothing returns nothing
     call Board_Update()
     call MultiboardDisplay(udg_Board, true)
 endfunction
+
 function InitTrig_Board takes nothing returns nothing
     set gg_trg_Board = CreateTrigger()
     call TriggerRegisterTimerEvent(gg_trg_Board, 1.0, true)

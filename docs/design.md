@@ -337,7 +337,7 @@ Ready: operations `terrain.*`, `doodad.scatter`, `doodad.clear`, commands `new` 
 Dawn Arena: 1-4 players defend an obelisk against 15 waves, waves 5, 10 and 15 have a boss. Four heroes with their own abilities, two shops, revival, a scoreboard, victory and defeat. The sources are in [maps/survival](../maps/survival/), one command builds the map in under 5 seconds.
 
 - **The tool lacked forces and slot control.** `player.set controller` and `force.set` were added, the script is the same as World Editor makes.
-- **Logic run.** `simulate.mjs` translates the map script to JS, replaces game functions with stubs and plays matches: hero choice, waves, rewards, death and return, a leaving player, victory, defeat. Combat, unit movement and balance cannot be checked this way.
+- **Logic run.** [simulate.mjs](../tests/arena/simulate.mjs) translates the map script to JS, replaces game functions with stubs and plays matches: hero choice, waves, rewards, death and return, a leaving player, victory, defeat. Combat, unit movement and balance cannot be checked this way.
 - **Inspection.** The scheme, the scene and cards of heroes, bosses and abilities were looked through, there is a path from all four gates to the obelisk.
 
 **Checked in the game:** the arena works. Network play and wave difficulty for 2-4 players were not checked separately.

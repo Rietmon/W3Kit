@@ -1,3 +1,5 @@
+// Start of the match: rules, the obelisk, gold, the first timer. Also handles a player who leaves.
+
 function Start_Leave takes nothing returns nothing
     local integer i = GetPlayerId(GetTriggerPlayer())
     call Arena_Say(GetPlayerName(GetTriggerPlayer()) + " leaves the arena.")
@@ -6,6 +8,7 @@ function Start_Leave takes nothing returns nothing
         set udg_Hero[i] = null
     endif
 endfunction
+
 function Start_Actions takes nothing returns nothing
     local integer i = 0
     call Board_Create()
@@ -23,6 +26,7 @@ function Start_Actions takes nothing returns nothing
     call Waves_Schedule(45.0)
     call Heroes_Offer()
 endfunction
+
 function InitTrig_Start takes nothing returns nothing
     local trigger leave = CreateTrigger()
     local integer i = 0

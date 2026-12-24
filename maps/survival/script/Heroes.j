@@ -1,3 +1,6 @@
+// Hero choice in a dialog at the start, death and return.
+
+// Player i gets hero k, two potions and the camera on the hero.
 function Heroes_Give takes integer i, integer k returns nothing
     local player p = Player(i)
     local unit u
@@ -16,6 +19,7 @@ function Heroes_Give takes integer i, integer k returns nothing
     set u = null
     set p = null
 endfunction
+
 function Heroes_Click takes nothing returns nothing
     local integer i = GetPlayerId(GetTriggerPlayer())
     local integer k = 0
@@ -27,6 +31,7 @@ function Heroes_Click takes nothing returns nothing
         set k = k + 1
     endloop
 endfunction
+
 // Anyone who did not choose gets a random hero.
 function Heroes_GiveRest takes nothing returns nothing
     local integer i = 0
@@ -38,6 +43,8 @@ function Heroes_GiveRest takes nothing returns nothing
         set i = i + 1
     endloop
 endfunction
+
+// Shows every player a dialog with four heroes.
 function Heroes_Offer takes nothing returns nothing
     local integer i = 0
     local integer k
@@ -58,6 +65,8 @@ function Heroes_Offer takes nothing returns nothing
         set i = i + 1
     endloop
 endfunction
+
+// A revival timer has expired: find whose it is and return the hero.
 function Heroes_Revive takes nothing returns nothing
     local integer i = 0
     loop
@@ -71,6 +80,8 @@ function Heroes_Revive takes nothing returns nothing
         set i = i + 1
     endloop
 endfunction
+
+// The higher the level, the longer the wait.
 function Heroes_Fallen takes unit u returns nothing
     local integer i = GetPlayerId(GetOwningPlayer(u))
     local integer wait
@@ -81,6 +92,7 @@ function Heroes_Fallen takes unit u returns nothing
     call Arena_Say("|cffff8080" + GetPlayerName(Player(i)) + ": the hero has fallen.|r Returns in " + I2S(wait) + " s.")
     call TimerStart(udg_Revive[i], I2R(wait), false, function Heroes_Revive)
 endfunction
+
 function InitTrig_Heroes takes nothing returns nothing
     set udg_HeroType[0] = 'H001'
     set udg_HeroName[0] = "Dawn Guardian"

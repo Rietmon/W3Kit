@@ -1,3 +1,6 @@
+// Deaths, the end of a wave, victory and defeat.
+
+// The obelisk is alive: victory, otherwise defeat.
 function Finish_Show takes nothing returns nothing
     local integer i = 0
     loop
@@ -12,6 +15,8 @@ function Finish_Show takes nothing returns nothing
         set i = i + 1
     endloop
 endfunction
+
+// Stops the match and shows the result in 5 seconds.
 function Finish_Game takes string s returns nothing
     set udg_Over = true
     set udg_Fighting = false
@@ -21,6 +26,8 @@ function Finish_Game takes string s returns nothing
     call Arena_Say(s)
     call TimerStart(udg_NextTimer, 5.0, false, function Finish_Show)
 endfunction
+
+// Any death: the obelisk, an enemy or a hero.
 function Finish_Death takes nothing returns nothing
     local unit u = GetTriggerUnit()
     local player killer = GetOwningPlayer(GetKillingUnit())
@@ -52,6 +59,7 @@ function Finish_Death takes nothing returns nothing
     set u = null
     set killer = null
 endfunction
+
 function InitTrig_Finish takes nothing returns nothing
     set gg_trg_Finish = CreateTrigger()
     call TriggerRegisterAnyUnitEventBJ(gg_trg_Finish, EVENT_PLAYER_UNIT_DEATH)

@@ -1,7 +1,11 @@
+// Fifteen waves of enemies. Waves 5, 10 and 15 are led by a boss.
+
 // The count is for one player, each additional player adds half of it.
 function Waves_Count takes integer n returns integer
     return R2I(n * (0.5 + 0.5 * Arena_Players()) + 0.5)
 endfunction
+
+// How many gates are open: the later the wave, the more.
 function Waves_Gates takes nothing returns integer
     if udg_Wave < 4 then
         return 1
@@ -12,9 +16,12 @@ function Waves_Gates takes nothing returns integer
     endif
     return 4
 endfunction
+
 function Waves_Attack takes unit u returns nothing
     call IssuePointOrder(u, "attack", GetUnitX(udg_Crystal), GetUnitY(udg_Crystal))
 endfunction
+
+// Spreads the enemies evenly over the open gates.
 function Waves_Spawn takes integer id, integer count returns nothing
     local integer i = 0
     local integer gates = Waves_Gates()
@@ -32,9 +39,12 @@ function Waves_Spawn takes integer id, integer count returns nothing
     set r = null
     set u = null
 endfunction
+
 function Waves_Title takes string s returns nothing
     call Arena_Say("|cffffcc00Wave " + I2S(udg_Wave) + ".|r " + s)
 endfunction
+
+// Announces and spawns the next wave.
 function Waves_Begin takes nothing returns nothing
     local integer w
     if udg_Over or udg_Fighting then
@@ -100,10 +110,14 @@ function Waves_Begin takes nothing returns nothing
     endif
     call Board_Update()
 endfunction
+
+// Starts the countdown to the next wave.
 function Waves_Schedule takes real delay returns nothing
     call TimerStart(udg_NextTimer, delay, false, function Waves_Begin)
     call TimerDialogDisplay(udg_NextDialog, true)
 endfunction
+
+// Gold and experience for everyone, a repair for the obelisk.
 function Waves_Reward takes nothing returns nothing
     local integer i = 0
     local integer bonus = 80 + 15 * udg_Wave
@@ -120,17 +134,20 @@ function Waves_Reward takes nothing returns nothing
     call SetWidgetLife(udg_Crystal, GetWidgetLife(udg_Crystal) + 800.0)
     call Arena_Say("Wave repelled. The obelisk is restored by 20%. Everyone gets |cffffcc00" + I2S(bonus) + "|r gold.")
 endfunction
+
 // An enemy that went idle marches to the obelisk again.
 function Waves_Push takes nothing returns nothing
     if GetUnitCurrentOrder(GetEnumUnit()) == 0 then
         call Waves_Attack(GetEnumUnit())
     endif
 endfunction
+
 function Waves_PushAll takes nothing returns nothing
     if udg_Fighting and not udg_Over then
         call ForGroup(udg_Enemies, function Waves_Push)
     endif
 endfunction
+
 function InitTrig_Waves takes nothing returns nothing
     set udg_Gate[0] = gg_rct_gate_N
     set udg_Gate[1] = gg_rct_gate_E

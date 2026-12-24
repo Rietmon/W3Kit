@@ -1,6 +1,6 @@
 // Runs the arena logic without the game: map JASS is translated to JS, game functions are replaced with stubs.
 // Checks the course of a match (hero choice, waves, rewards, revival, ending), not combat or balance.
-// node maps/survival/simulate.mjs [project folder]
+// Build the map first (node maps/survival/make.mjs), then run: node tests/arena/simulate.mjs [project folder]
 import fs from 'fs'; import path from 'path';
 const project = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../../out/survival')), src = fs.readFileSync(path.join(project, 'script/war3map.j'), 'utf8').split(/\r?\n/);
 

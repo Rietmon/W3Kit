@@ -24,6 +24,6 @@ Postponed tasks. Finished ones are removed from here, results are in [design.md]
 - [ ] Each system in its own file, the tool assembles them into one `war3map.j` in the right order.
 - [ ] Names and globals of a module do not clash with others.
 - [ ] Data as records instead of parallel arrays.
-- [ ] Logic tests on stubs for any map. The base is [simulate.mjs](../maps/survival/simulate.mjs).
+- [ ] Logic tests on stubs for any map. The base is [simulate.mjs](../tests/arena/simulate.mjs).
 
 **When:** before the first big map.
