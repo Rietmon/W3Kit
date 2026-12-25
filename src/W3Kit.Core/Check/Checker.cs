@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -91,6 +92,8 @@ public sealed class Checker(MapView map, GameData game, string pjass)
         ["abilityList"] = ["ability"], ["heroAbilityList"] = ["ability"], ["abilCode"] = ["ability"], ["unitList"] = ["unit"], ["unitCode"] = ["unit"], ["itemList"] = ["item"],
         ["upgradeList"] = ["upgrade"], ["upgradeCode"] = ["upgrade"], ["techList"] = ["unit", "upgrade"], ["buffList"] = ["buff"], ["effectList"] = ["buff"],
     };
+    /// <summary>The longest text of an object field in UTF-8 bytes: a Cyrillic letter takes two.</summary>
+    public const int MaxText = 1023;
     void Objects()
     {
         var own = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -105,6 +108,7 @@ public sealed class Checker(MapView map, GameData game, string pjass)
                 var mods = x["mods"] is JsonArray m ? m.Select(q => (K: q![0]!.GetValue<string>(), V: q[1]!)) : x["set"]!.AsObject().Select(q => (K: q.Key, V: q.Value!));
                 foreach (var (key, v) in mods)
                 {
+                    if (v.GetValueKind() == JsonValueKind.String && Encoding.UTF8.GetByteCount(v.GetValue<string>()) is > MaxText and var size) Bad("TEXT_TOO_LONG", at, $"{key}: {size} bytes, the game takes at most {MaxText} and drops this and all later objects of the file");
                     if (key.Length < 4 || !fields.TryGetValue(key[..4], out var f)) { Warn("FIELD", at, $"field {key} does not exist in 1.27b"); continue; }
                     if (v.GetValueKind() != JsonValueKind.String || v.GetValue<string>() is not { Length: > 0 } s || s is "_" or "-") continue;
                     if (Refs.TryGetValue(f.Type, out var kinds)) foreach (var c in s.Split(',').Select(c => c.Trim())) if (c.Length == 4 && !Regex.IsMatch(c, "^(HERO|TALT|TWN[1-9]|none)$") && !kinds.Any(q => Known(q, c))) Warn("REFERENCE", at, $"{f.Id} ({f.Label}): no object {c}");

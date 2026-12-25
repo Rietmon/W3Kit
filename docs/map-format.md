@@ -170,6 +170,7 @@ table 2: custom objects
 - `unreal` is a number from 0 to 1. For doodads the "level" field means the variation.
 - A hero code starts with a capital letter (`H000`), an ordinary unit code with a lowercase one.
 - A new code must not differ from an existing one only in letter case. The game counts list values (animations, tips, requirements) ignoring case but reads them by the exact code. A map with its own `ADEV` crashes at the end of loading: the count is found for the stock `Adev`, the string is not.
+- A text value takes at most 1023 bytes in UTF-8, so about 500 Cyrillic letters. After a longer one the game loses the rest of the file: later objects exist in the map, but abilities do not appear on items and heroes. World Editor cuts texts at the same length.
 - Verified: all five files of `CHS v7.2` parse with this layout to the last byte.
 
 ## 7. Regions, cameras, sounds, imports, strings
