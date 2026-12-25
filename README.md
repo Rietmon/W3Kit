@@ -156,6 +156,7 @@ node maps/intro/make.mjs
 ## More documentation
 - [docs/design.md](docs/design.md) - architecture, decisions and test results
 - [docs/map-format.md](docs/map-format.md) - the 1.27b map format and mistakes in public specifications
+- [knowledge/](knowledge/README.md) - engine rules for map makers and AI agents: abilities, items, casting, limits, crashes
 - [docs/backlog.md](docs/backlog.md) - what is planned
 
 ## Tests

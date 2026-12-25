@@ -156,6 +156,7 @@ node maps/intro/make.mjs
 ## Документация
 - [docs/ru/design.md](docs/ru/design.md) - архитектура, решения и итоги проверок
 - [docs/ru/map-format.md](docs/ru/map-format.md) - формат карт 1.27b и ошибки публичных спецификаций
+- [knowledge/](knowledge/README.md) - правила движка для авторов карт и ИИ-агентов: способности, предметы, приказы, ограничения, вылеты (на английском)
 - [docs/ru/backlog.md](docs/ru/backlog.md) - что запланировано
 
 ## Тесты
